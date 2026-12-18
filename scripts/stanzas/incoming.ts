@@ -282,7 +282,8 @@ export class IncomingParser {
       return;
     }
     if (moduleName === UTILS) {
-      const node = this.nodeOf(scope, args[0]);
+      // `literalContent(helper, node, value)`
+      const node = this.nodeOf(scope, args[name === "literalContent" ? 1 : 0]);
       if (CONTENT.has(name)) {
         node.content = true;
         return;

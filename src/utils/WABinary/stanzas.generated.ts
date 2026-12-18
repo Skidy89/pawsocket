@@ -1268,6 +1268,295 @@ export type ReceiptStanza = StanzaNode<
   )[]
 >;
 
+export type EncryptNotification = StanzaNode<
+  "notification",
+  {
+    display_name?: string;
+    from: string;
+    id: string;
+    lid?: string;
+    offline?: string;
+    t: string;
+    type: "encrypt";
+  },
+  (
+    | StanzaNode<
+        "count",
+        {
+          value?: string;
+        }
+      >
+    | StanzaNode<"digest", {}>
+    | StanzaNode<
+        "groups",
+        {},
+        StanzaNode<
+          "group",
+          {
+            jid?: string;
+          }
+        >[]
+      >
+    | StanzaNode<"identity", {}>
+    | StanzaNode<
+        "pq_count",
+        {
+          value?: string;
+        }
+      >
+  )[]
+>;
+
+export type AccountSyncNotification = StanzaNode<
+  "notification",
+  {
+    from: string;
+    id: string;
+    offline?: string;
+    t: string;
+    type: "account_sync";
+  },
+  (
+    | StanzaNode<
+        "blocklist",
+        {
+          action?: "modify";
+          dhash?: string;
+          prev_dhash?: string;
+        },
+        StanzaNode<
+          "item",
+          {
+            action: "block" | "unblock";
+            jid: string;
+          }
+        >[]
+      >
+    | StanzaNode<
+        "devices",
+        {
+          action?: "modify";
+          dhash?: string;
+        },
+        (
+          | StanzaNode<
+              "device",
+              {
+                jid: string;
+                "key-index"?: string;
+              }
+            >
+          | StanzaNode<
+              "key-index-list",
+              {
+                ts: string;
+              },
+              Uint8Array | string
+            >
+        )[]
+      >
+    | StanzaNode<
+        "disappearing_mode",
+        {
+          action?: "modify";
+          duration?: string;
+          t?: string;
+        }
+      >
+    | StanzaNode<
+        "notice",
+        {
+          action?: "modify";
+          id?: string;
+          stage?: string;
+          t?: string;
+          type?: string;
+          version?: string;
+        }
+      >
+    | StanzaNode<
+        "picture",
+        {
+          action?: "modify";
+        },
+        StanzaNode<"delete", {}>[]
+      >
+    | StanzaNode<
+        "privacy",
+        {
+          action?: "modify";
+        },
+        StanzaNode<
+          "category",
+          {
+            action?: "modify";
+            dhash?: string;
+            name: string;
+            prev_dhash?: string;
+            value: string;
+          },
+          StanzaNode<
+            "user",
+            {
+              action?: string;
+              jid?: string;
+            }
+          >[]
+        >[]
+      >
+    | StanzaNode<
+        "status",
+        {
+          action?: "modify";
+          dhash?: string;
+        },
+        Uint8Array | string
+      >
+    | StanzaNode<
+        "text_status",
+        {
+          action?: "modify";
+          ephemeral_duration_sec?: string;
+          last_update_time?: string;
+          text?: string;
+        },
+        StanzaNode<
+          "emoji",
+          {
+            content: string;
+          }
+        >[]
+      >
+    | StanzaNode<
+        "username",
+        {
+          action?: "modify";
+          username?: string;
+        }
+      >
+  )[]
+>;
+
+export type DevicesNotification = StanzaNode<
+  "notification",
+  {
+    from: string;
+    id: string;
+    lid?: string;
+    offline?: string;
+    t: string;
+    type: "devices";
+  },
+  (
+    | StanzaNode<
+        "add",
+        {
+          device_hash: string;
+          device_lid_hash?: string;
+        },
+        (
+          | StanzaNode<
+              "device",
+              {
+                jid: string;
+                "key-index"?: string;
+                lid?: string;
+              }
+            >
+          | StanzaNode<
+              "key-index-list",
+              {
+                ts: string;
+              },
+              Uint8Array | string
+            >
+        )[]
+      >
+    | StanzaNode<
+        "groups",
+        {},
+        StanzaNode<
+          "group",
+          {
+            jid?: string;
+          }
+        >[]
+      >
+    | StanzaNode<
+        "remove",
+        {
+          device_hash: string;
+          device_lid_hash?: string;
+        },
+        (
+          | StanzaNode<
+              "device",
+              {
+                jid: string;
+                "key-index"?: string;
+                lid?: string;
+              }
+            >
+          | StanzaNode<
+              "key-index-list",
+              {
+                ts: string;
+              },
+              Uint8Array | string
+            >
+        )[]
+      >
+    | StanzaNode<
+        "update",
+        {
+          hash: string;
+          lid_hash?: string;
+        }
+      >
+  )[]
+>;
+
+export type ServerSyncNotification = StanzaNode<
+  "notification",
+  {
+    from: "s.whatsapp.net";
+    id: string;
+    offline?: string;
+    t: string;
+    type: "server_sync";
+  },
+  StanzaNode<
+    "collection",
+    {
+      name: string;
+      version: string;
+    }
+  >[]
+>;
+
+export type LinkCodeNotification = StanzaNode<
+  "notification",
+  {
+    from: "s.whatsapp.net";
+    id: string;
+    offline?: string;
+    t: string;
+    type: "link_code_companion_reg";
+  },
+  StanzaNode<
+    "link_code_companion_reg",
+    {
+      force_manual_refresh?: "false" | "true";
+      stage: "primary_hello" | "refresh_code";
+    },
+    (
+      | StanzaNode<"link_code_pairing_ref", {}, Uint8Array | string>
+      | StanzaNode<"link_code_pairing_wrapped_primary_ephemeral_pub", {}, Uint8Array | string>
+      | StanzaNode<"primary_identity_pub", {}, Uint8Array | string>
+    )[]
+  >[]
+>;
+
 export type SetPreKeysRequest = StanzaNode<
   "iq",
   {
@@ -1432,7 +1721,12 @@ export type IncomingStanza =
   | StreamErrorStanza
   | ServerPingStanza
   | MessageStanza
-  | ReceiptStanza;
+  | ReceiptStanza
+  | EncryptNotification
+  | AccountSyncNotification
+  | DevicesNotification
+  | ServerSyncNotification
+  | LinkCodeNotification;
 
 /** requests whose reply is known */
 export type StanzaQuery =

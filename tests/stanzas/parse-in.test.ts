@@ -117,3 +117,8 @@ test("makeResult as a child's parser accepts any such child", () => {
     shape: { tag: "enc", attrs: {}, children: {}, content: false },
   });
 });
+
+test("literalContent takes its helper before the node", () => {
+  const shape = parse("WASmaxInGroupsAdminAddModeMixin");
+  expect(shape.content).toBe(true);
+});

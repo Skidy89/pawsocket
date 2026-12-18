@@ -50,7 +50,7 @@ sock.onNode({ tag: ["message", "receipt"] }, (node) =>
 );
 
 // no type for it: anything goes
-sock.onNode({ tag: "notification" }, (node) => {
+sock.onNode({ tag: "presence" }, (node) => {
   same<typeof node, BinaryNode>(true);
   node.attrs["anything"];
   getChild(node, "anything");
@@ -121,3 +121,19 @@ sock.onNode(isPairDeviceIq, (node) => same<typeof node, PairDeviceStanza>(true))
 sock.onNode(isPairSuccessIq, (node) => same<typeof node, PairSuccessStanza>(true));
 sock.onNode(isPrivateMessage, (node) => same<typeof node, MessageStanza>(true));
 sock.onNode(isGroupMessage, (node) => same<typeof node, MessageStanza>(true));
+
+// notifications are told apart by their type
+sock.onNode({ tag: "notification", attrs: { type: "encrypt" } }, (node) => {
+  const count = getChild(node, "count")?.attrs.value;
+  same<typeof count, string | undefined>(true);
+  // @ts-expect-error belongs to account_sync
+  getChild(node, "blocklist");
+});
+sock.onNode({ tag: "notification", attrs: { type: "account_sync" } }, (node) => {
+  getChild(node, "blocklist");
+});
+// group notifications have no type: WhatsApp's parsers cover only some of them
+sock.onNode({ tag: "notification", attrs: { type: "w:gp2" } }, (node) => {
+  same<typeof node, BinaryNode>(true);
+  getChild(node, "leave");
+});

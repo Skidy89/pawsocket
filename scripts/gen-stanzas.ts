@@ -32,6 +32,19 @@ const INCOMING: Record<string, string | string[]> = {
   ServerPingStanza: "PingsServerPingRequest",
   MessageStanza: ["MessageDeliverRegularRequest", "MessageDeliverPeerRequest"],
   ReceiptStanza: ["ReceiptDeliverRequest", "ReceiptDeliverPeerRequest"],
+  // one per `type`; `w:gp2` is left out because only some group changes have a parser
+  EncryptNotification: [
+    "PreKeysNotificationLowCountRequest",
+    "PreKeysNotificationDigestRequest",
+    "PreKeysNotificationContactIDChangedRequest",
+  ],
+  AccountSyncNotification: "AccountSyncNotificationRequest",
+  DevicesNotification: "UsyncNotificationRequest",
+  ServerSyncNotification: "SyncdNewPatchRequest",
+  LinkCodeNotification: [
+    "MdPrimaryHelloNotifyCompanionRequest",
+    "MdRefreshCodeNotifyCompanionRequest",
+  ],
 };
 
 /** type name → `WASmaxOut*` module for the request, `WASmaxIn*` module for the reply */
