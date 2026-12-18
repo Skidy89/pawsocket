@@ -1,0 +1,21 @@
+{
+  "name": "proto-extract",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/request-promise-native": "^1.0.21"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5",
+    "request-promise-native": "^1.0.9"
+  }
+}
