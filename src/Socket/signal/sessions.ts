@@ -49,6 +49,17 @@ export class SignalSessions {
     return this.sock.auth.keys.set({ session: { [address]: record } });
   }
 
+  async delete(jids: readonly string[]) {
+    const addresses = [...new Set(jids.map(signalAddress))];
+    await Promise.all(
+      addresses.map((address) =>
+        this.locks.run(address, () =>
+          this.sock.auth.keys.set({ session: { [address]: null } }),
+        ),
+      ),
+    );
+  }
+
   /** decrypts one message from a device; a `pkmsg` also consumes the pre-key it names */
   async decrypt(jid: string, type: SignalMessageType, ciphertext: Uint8Array) {
     const address = signalAddress(jid);

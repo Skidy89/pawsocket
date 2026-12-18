@@ -33,6 +33,7 @@ export interface SignalKeyTypes {
   "pre-key": KeyPair;
   session: Uint8Array;
   "sender-key": Uint8Array;
+  "lid-mapping": string;
 }
 
 export type SignalKeyType = keyof SignalKeyTypes;

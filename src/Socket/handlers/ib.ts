@@ -1,10 +1,5 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
-import {
-  getBinaryContent,
-  getChild,
-  getContentString,
-  type EdgeRoutingStanza,
-} from "../../utils";
+import { getBinaryContent, getChild, getContentString } from "../../utils";
 import type { Socket } from "../socket";
 
 /** the longest routing info WhatsApp Web accepts */
@@ -16,10 +11,7 @@ const MAX_ROUTING_INFO_BYTES = 1024;
  * the URL (`?ED=`) and in front of the handshake (`buildIntroHeader`). It
  * gets no ack and doesn't make us reconnect.
  */
-export const handleEdgeRouting = async (
-  sock: Socket,
-  node: EdgeRoutingStanza,
-) => {
+export const handleEdgeRouting = async (sock: Socket, node: BinaryNode) => {
   const routing = getChild(node, "edge_routing");
   const routingInfo = getBinaryContent(getChild(routing, "routing_info"));
   if (!routingInfo?.length || routingInfo.length > MAX_ROUTING_INFO_BYTES) {

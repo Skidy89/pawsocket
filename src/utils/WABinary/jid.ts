@@ -4,6 +4,7 @@ export const LID_SERVER = "lid";
 export const HOSTED_SERVER = "hosted";
 export const HOSTED_LID_SERVER = "hosted.lid";
 export const GROUP_SERVER = "g.us";
+export const BROADCAST_SERVER = "broadcast";
 
 export interface DecodedJid {
   user: string;
@@ -43,6 +44,9 @@ export const isUserJid = (jid: string | undefined) => {
 
 export const isGroupJid = (jid: string | undefined) =>
   jidDecode(jid)?.server === GROUP_SERVER;
+
+export const isBroadcastJid = (jid: string | undefined) =>
+  jidDecode(jid)?.server === BROADCAST_SERVER;
 
 export const isLidJid = (jid: string | undefined) => {
   const server = jidDecode(jid)?.server;

@@ -6,15 +6,14 @@ import {
   getCompanionPlatformId,
   getContentString,
   type AuthCreds,
-  type PairDeviceStanza,
 } from "../../utils";
 
-export const isPairDeviceIq = (node: BinaryNode): node is PairDeviceStanza =>
+export const isPairDeviceIq = (node: BinaryNode): boolean =>
   node.tag === "iq" &&
   node.attrs["type"] === "set" &&
   !!getChild(node, "pair-device");
 
-export const getPairDeviceRefs = (node: PairDeviceStanza) =>
+export const getPairDeviceRefs = (node: BinaryNode) =>
   getChildren(getChild(node, "pair-device"), "ref")
     .map(getContentString)
     .filter((ref): ref is string => !!ref);

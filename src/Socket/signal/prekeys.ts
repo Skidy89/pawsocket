@@ -1,7 +1,7 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import { Curve, KEY_BUNDLE_TYPE, type KeyPair } from "../../crypto";
 import { encodeBigEndian, getChild, S_WHATSAPP_NET } from "../../utils";
-import type { Socket } from "../socket";
+import { QueryError, type Socket } from "../socket";
 
 /** upload more one-time pre-keys once the server holds this many or fewer */
 export const MIN_PREKEY_COUNT = 5;
@@ -53,6 +53,19 @@ export class PreKeys {
     const count = await this.getServerCount();
     this.sock.logger?.log("[PREKEYS] server holds", count);
     if (count <= MIN_PREKEY_COUNT) await this.upload(PREKEY_UPLOAD_COUNT);
+  }
+
+  async verifyDigest() {
+    try {
+      await this.sock.query({
+        tag: "iq",
+        attrs: { to: S_WHATSAPP_NET, type: "get", xmlns: "encrypt" },
+        content: [{ tag: "digest", attrs: {} }],
+      });
+    } catch (error) {
+      if (!(error instanceof QueryError) || error.code !== 404) throw error;
+      await this.upload();
+    }
   }
 
   async upload(count = PREKEY_UPLOAD_COUNT) {

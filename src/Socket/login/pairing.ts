@@ -1,8 +1,5 @@
-import {
-  iqResult,
-  type PairDeviceStanza,
-  type PairSuccessStanza,
-} from "../../utils";
+import { iqResult } from "../../utils";
+import type { BinaryNode } from "@skidy89/signal-protocol";
 import type { Socket } from "../socket";
 import { getPairDeviceRefs, isPairDeviceIq, rotateQrs } from "./pair-device";
 import { isPairSuccessIq, verifyPairSuccess } from "./pair-success";
@@ -22,7 +19,7 @@ export class Pairing {
     this.qrRotation = null;
   }
 
-  private onPairDevice(node: PairDeviceStanza) {
+  private onPairDevice(node: BinaryNode) {
     this.sock.sendNode(iqResult(node));
     this.stop();
     const { auth, config } = this.sock;
@@ -39,7 +36,7 @@ export class Pairing {
     );
   }
 
-  private async onPairSuccess(stanza: PairSuccessStanza) {
+  private async onPairSuccess(stanza: BinaryNode) {
     this.stop();
     this.sock.updateServerTime(stanza);
     let paired;

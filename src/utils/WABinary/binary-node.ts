@@ -1,16 +1,13 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
-import type { ChildOf, ChildTag } from "./stanza-types";
 
 export const S_WHATSAPP_NET = "s.whatsapp.net";
 
 /** a node's children, or only those with the given tag */
-export function getChildren<N extends BinaryNode>(
-  node: N | undefined,
-): ChildOf<N, ChildTag<N>>[];
-export function getChildren<N extends BinaryNode, T extends ChildTag<N>>(
-  node: N | undefined,
-  tag: T,
-): ChildOf<N, T>[];
+export function getChildren(node: BinaryNode | undefined): BinaryNode[];
+export function getChildren(
+  node: BinaryNode | undefined,
+  tag: string,
+): BinaryNode[];
 export function getChildren(
   node: BinaryNode | undefined,
   tag?: string,
@@ -19,11 +16,7 @@ export function getChildren(
   return tag ? node.content.filter((child) => child.tag === tag) : node.content;
 }
 
-/** a node's first child with the given tag; the types can't promise the server sent it */
-export function getChild<N extends BinaryNode, T extends ChildTag<N>>(
-  node: N | undefined,
-  tag: T,
-): ChildOf<N, T> | undefined;
+/** a node's first child with the given tag; the server may omit it */
 export function getChild(
   node: BinaryNode | undefined,
   tag: string,

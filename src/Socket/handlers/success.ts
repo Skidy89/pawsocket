@@ -1,4 +1,5 @@
-import { S_WHATSAPP_NET, type SuccessStanza } from "../../utils";
+import type { BinaryNode } from "@skidy89/signal-protocol";
+import { S_WHATSAPP_NET } from "../../utils";
 import type { Socket } from "../socket";
 
 /** what the server tells us in `<success>` */
@@ -14,7 +15,7 @@ export interface LoginInfo {
   abprops?: string;
 }
 
-const parseSuccess = ({ attrs }: SuccessStanza): LoginInfo => ({
+const parseSuccess = ({ attrs }: BinaryNode): LoginInfo => ({
   lid: attrs["lid"],
   location: attrs["location"],
   creation: attrs["creation"] ? Number(attrs["creation"]) : undefined,
@@ -29,7 +30,7 @@ export const sendPassiveIq = (sock: Socket, tag: "active" | "passive") =>
     content: [{ tag, attrs: {} }],
   });
 
-export const handleSuccess = async (sock: Socket, node: SuccessStanza) => {
+export const handleSuccess = async (sock: Socket, node: BinaryNode) => {
   const info = parseSuccess(node);
   sock.updateServerTime(node);
 

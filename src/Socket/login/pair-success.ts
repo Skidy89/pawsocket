@@ -10,14 +10,9 @@ import {
   WA_ADV_DEVICE_SIG_PREFIX,
   WA_ADV_HOSTED_ACCOUNT_SIG_PREFIX,
 } from "../../defaults";
-import {
-  getChild,
-  S_WHATSAPP_NET,
-  type AuthCreds,
-  type PairSuccessStanza,
-} from "../../utils";
+import { getChild, S_WHATSAPP_NET, type AuthCreds } from "../../utils";
 
-export const isPairSuccessIq = (node: BinaryNode): node is PairSuccessStanza =>
+export const isPairSuccessIq = (node: BinaryNode): boolean =>
   node.tag === "iq" &&
   node.attrs["type"] === "set" &&
   !!getChild(node, "pair-success");
@@ -29,7 +24,7 @@ export interface PairSuccess {
 }
 
 export const verifyPairSuccess = (
-  stanza: PairSuccessStanza,
+  stanza: BinaryNode,
   creds: AuthCreds,
 ): PairSuccess => {
   const msgId = stanza.attrs["id"];

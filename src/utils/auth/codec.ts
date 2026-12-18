@@ -92,6 +92,10 @@ export const keyCodecs: {
     encode: (record) => record,
     decode: (bytes) => Buffer.from(bytes),
   },
+  "lid-mapping": {
+    encode: (user) => Buffer.from(user),
+    decode: (bytes) => Buffer.from(bytes).toString("utf-8"),
+  },
 };
 
 export const isSignalKeyType = (type: string): type is SignalKeyType =>

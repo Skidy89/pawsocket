@@ -22,24 +22,25 @@ import {
   toError,
   type AuthCreds,
   type AuthState,
-  type Matched,
-  type ReplyTo,
   type State,
 } from "../utils";
 import { Pairing } from "./login";
 import {
   NodeRouter,
-  type NodeFilter,
-  type NodeGuard,
   type NodeHandler,
   type NodeMatcher,
   type NodeRouteOptions,
 } from "./nodes";
 import { registerConnectionHandlers, type LoginInfo } from "./handlers";
 import { PreKeys, SenderKeys, SignalSessions } from "./signal";
-import { Messages, type IncomingMessage } from "./messages";
+import {
+  Messages,
+  type IncomingMessage,
+  type IncomingNotification,
+} from "./messages";
 import { Logger } from "../logger";
 import { Backoff, KeepAlive, openFastest, withRoutingInfo } from "./transport";
+import { LidMapping } from "./signal";
 
 export type SocketEvents = {
   state: [state: State];
@@ -49,6 +50,7 @@ export type SocketEvents = {
   qr: [qr: string];
   "creds.update": [update: Partial<AuthCreds>];
   message: [message: IncomingMessage];
+  notification: [notification: IncomingNotification];
   close: [info: { code: number; reason: string; willReconnect: boolean }];
   error: [error: Error];
 };
@@ -103,6 +105,7 @@ export class Socket extends EventEmitter<SocketEvents> {
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
   private _serverTimeOffsetMs = 0;
   private pendingQueries = new Map<string, PendingQuery>();
+  public lidMapping: LidMapping;
 
   constructor(config: SocketConfig = {}) {
     super();
@@ -114,6 +117,24 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.sessions = new SignalSessions(this);
     this.senderKeys = new SenderKeys(this);
     this.messages = new Messages(this);
+    this.lidMapping = new LidMapping(this.auth.keys, {
+      onConflict: (pn, source) => {
+        this.logger?.warn(`[LID-MAPPING] Conflict for ${pn} from ${source}`);
+      },
+      onIdentityChange: (pn, oldLid, newLid) => {
+        this.logger?.warn(
+          `[LID-MAPPING] Identity change for ${pn}: ${oldLid} -> ${newLid}`,
+        );
+      },
+      onUpdate: (updates) => {
+        this.logger?.warn(`[LID-MAPPING] Updates: ${JSON.stringify(updates)}`);
+      },
+      OnSuccess: (source, pairs) => {
+        this.logger?.log(
+          `[LID-MAPPING] Successfully learned ${pairs.length} pairs from ${source}`,
+        );
+      },
+    });
 
     this.keepAlive = new KeepAlive({
       idleMs: this.config.keepAliveMs,
@@ -131,16 +152,6 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.messages.register();
   }
 
-  onNode<N extends BinaryNode>(
-    matcher: NodeGuard<N>,
-    handler: NodeHandler<N>,
-    options?: NodeRouteOptions,
-  ): () => void;
-  onNode<const F extends NodeFilter>(
-    matcher: F,
-    handler: NodeHandler<Matched<F>>,
-    options?: NodeRouteOptions,
-  ): () => void;
   onNode(
     matcher: NodeMatcher,
     handler: NodeHandler,
@@ -154,14 +165,6 @@ export class Socket extends EventEmitter<SocketEvents> {
     return this.nodes.on(matcher, handler, options);
   }
 
-  waitForNode<N extends BinaryNode>(
-    matcher: NodeGuard<N>,
-    timeoutMs?: number,
-  ): Promise<N>;
-  waitForNode<const F extends NodeFilter>(
-    matcher: F,
-    timeoutMs?: number,
-  ): Promise<Matched<F>>;
   waitForNode(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode>;
   waitForNode(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode> {
     return this.nodes.waitFor(matcher, timeoutMs);
@@ -279,10 +282,6 @@ export class Socket extends EventEmitter<SocketEvents> {
   }
 
   /** sends an iq and resolves with the server's `result`, or rejects with a {@link QueryError} */
-  query<const N extends BinaryNode>(
-    node: N,
-    timeoutMs?: number,
-  ): Promise<ReplyTo<N>>;
   query(
     node: BinaryNode,
     timeoutMs = this.config.queryTimeoutMs,
@@ -340,7 +339,6 @@ export class Socket extends EventEmitter<SocketEvents> {
     }
     this.emit("creds.update", update);
   }
-
   updateServerTime({ attrs }: BinaryNode) {
     const serverTime = Number(attrs["t"]);
     if (!Number.isFinite(serverTime) || serverTime <= 0) return;
