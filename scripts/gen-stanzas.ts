@@ -9,26 +9,29 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { emitStanzas } from "./stanzas/emit";
 import { parseIncoming, parseOutgoing } from "./stanzas/parse";
-import type { Shape } from "./stanzas/shape";
+import { mergeAny, type Shape } from "./stanzas/shape";
 
-/** type name → `WASmaxIn*` module */
-const INCOMING = {
+/**
+ * Type name → `WASmaxIn*` module. When several modules read the same stanza,
+ * list them all: they become one type with every variant's attributes.
+ */
+const INCOMING: Record<string, string | string[]> = {
   SuccessStanza: "LoginSuccessRequest",
   FailureStanza: "LoginFailureRequest",
   PairDeviceStanza: "MdSetToCompanionRequest",
   PairSuccessStanza: "MdSetRegRequest",
   EdgeRoutingStanza: "EdgeEdgeRoutingRequest",
-  StreamErrorCodeStanza: "StreamErrorCodeRequest",
-  StreamErrorConflictStanza: "StreamErrorConflictRequest",
-  StreamErrorAckKickStanza: "StreamErrorAckKickRequest",
-  StreamErrorBadMacStanza: "StreamErrorBadMacRequest",
-  StreamErrorPingKickStanza: "StreamErrorPingKickRequest",
-  StreamErrorXmlStanza: "StreamErrorXMLNotWellFormedRequest",
+  StreamErrorStanza: [
+    "StreamErrorCodeRequest",
+    "StreamErrorConflictRequest",
+    "StreamErrorAckKickRequest",
+    "StreamErrorBadMacRequest",
+    "StreamErrorPingKickRequest",
+    "StreamErrorXMLNotWellFormedRequest",
+  ],
   ServerPingStanza: "PingsServerPingRequest",
-  MessageStanza: "MessageDeliverRegularRequest",
-  PeerMessageStanza: "MessageDeliverPeerRequest",
-  ReceiptStanza: "ReceiptDeliverRequest",
-  PeerReceiptStanza: "ReceiptDeliverPeerRequest",
+  MessageStanza: ["MessageDeliverRegularRequest", "MessageDeliverPeerRequest"],
+  ReceiptStanza: ["ReceiptDeliverRequest", "ReceiptDeliverPeerRequest"],
 };
 
 /** type name → `WASmaxOut*` module for the request, `WASmaxIn*` module for the reply */
@@ -72,9 +75,9 @@ const main = ([waDiff, output = OUTPUT]: string[]) => {
 
   const text = emitStanzas({
     version: `${waVersion} (revision ${revision})`,
-    incoming: Object.entries(INCOMING).map(([name, module]): [string, Shape] => [
+    incoming: Object.entries(INCOMING).map(([name, modules]): [string, Shape] => [
       name,
-      incoming(module),
+      mergeAny([modules].flat().map(incoming)),
     ]),
     queries: Object.entries(QUERIES).map(
       ([name, [request, reply]]): [string, Shape, Shape] => [

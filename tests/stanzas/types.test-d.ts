@@ -1,11 +1,19 @@
 /** checked by `tsc`, never run: each `@ts-expect-error` must be an error */
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import type { Socket } from "../../src";
+import { isPairDeviceIq } from "../../src/Socket/login/pair-device";
+import { isPairSuccessIq } from "../../src/Socket/login/pair-success";
+import {
+  isGroupMessage,
+  isPrivateMessage,
+} from "../../src/Socket/messages/incoming";
 import {
   getChild,
   getChildren,
   type IncomingStanza,
   type MessageStanza,
+  type PairDeviceStanza,
+  type PairSuccessStanza,
   type PassiveActiveReply,
 } from "../../src/utils/WABinary";
 
@@ -97,3 +105,19 @@ export const queries = async () => {
   // @ts-expect-error attributes are strings
   sock.query({ tag: "iq", attrs: { id: 1 } });
 };
+
+// one type per tag, whichever variant arrives
+sock.onNode({ tag: "message" }, ({ attrs }) => {
+  same<typeof attrs.category, "peer" | undefined>(true);
+  same<typeof attrs.participant, string | undefined>(true);
+});
+sock.onNode({ tag: "stream:error" }, (node) => {
+  same<typeof node.attrs.code, string | undefined>(true);
+  const reason = getChild(node, "conflict")?.attrs.type;
+  same<typeof reason, string | undefined>(true);
+});
+
+sock.onNode(isPairDeviceIq, (node) => same<typeof node, PairDeviceStanza>(true));
+sock.onNode(isPairSuccessIq, (node) => same<typeof node, PairSuccessStanza>(true));
+sock.onNode(isPrivateMessage, (node) => same<typeof node, MessageStanza>(true));
+sock.onNode(isGroupMessage, (node) => same<typeof node, MessageStanza>(true));

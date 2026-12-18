@@ -133,54 +133,37 @@ export type EdgeRoutingStanza = StanzaNode<
   StanzaNode<"edge_routing", {}, StanzaNode<"routing_info", {}, Uint8Array | string>[]>[]
 >;
 
-export type StreamErrorCodeStanza = StanzaNode<
-  "stream:error",
-  {
-    code: string;
-  }
->;
-
-export type StreamErrorConflictStanza = StanzaNode<
+export type StreamErrorStanza = StanzaNode<
   "stream:error",
   {
     code?: string;
   },
-  StanzaNode<
-    "conflict",
-    {
-      reason?: string;
-      type: string;
-    }
-  >[]
+  (
+    | StanzaNode<
+        "ack",
+        {
+          class: "appdata" | "call" | "message" | "notification" | "receipt";
+          id: string;
+          type: string;
+        }
+      >
+    | StanzaNode<"bad-mac", {}>
+    | StanzaNode<
+        "conflict",
+        {
+          reason?: string;
+          type: string;
+        }
+      >
+    | StanzaNode<
+        "ping",
+        {
+          id: string;
+        }
+      >
+    | StanzaNode<"xml-not-well-formed", {}>
+  )[]
 >;
-
-export type StreamErrorAckKickStanza = StanzaNode<
-  "stream:error",
-  {},
-  StanzaNode<
-    "ack",
-    {
-      class: "appdata" | "call" | "message" | "notification" | "receipt";
-      id: string;
-      type: string;
-    }
-  >[]
->;
-
-export type StreamErrorBadMacStanza = StanzaNode<"stream:error", {}, StanzaNode<"bad-mac", {}>[]>;
-
-export type StreamErrorPingKickStanza = StanzaNode<
-  "stream:error",
-  {},
-  StanzaNode<
-    "ping",
-    {
-      id: string;
-    }
-  >[]
->;
-
-export type StreamErrorXmlStanza = StanzaNode<"stream:error", {}, StanzaNode<"xml-not-well-formed", {}>[]>;
 
 export type ServerPingStanza = StanzaNode<
   "iq",
@@ -197,6 +180,7 @@ export type MessageStanza = StanzaNode<
   "message",
   {
     addressing_mode?: "lid" | "pn";
+    category?: "peer";
     count?: string;
     dhash?: string;
     display_name?: string;
@@ -216,6 +200,8 @@ export type MessageStanza = StanzaNode<
     peer_recipient_lid?: string;
     peer_recipient_pn?: string;
     peer_recipient_username?: string;
+    privacy_sensitive?: "1";
+    push_priority?: "high" | "high_force" | "low";
     recipient?: string;
     recipient_display_name?: string;
     recipient_latest_lid?: string;
@@ -504,7 +490,7 @@ export type MessageStanza = StanzaNode<
           thread_type?: string;
           tm_csat_cooldown?: string;
           tm_csat_exp_ts?: string;
-          type?: "scheduled_message";
+          type?: "CoexStateSync" | "scheduled_message";
           view_once?: "true";
           webdriver_config?: string;
         },
@@ -1073,81 +1059,10 @@ export type MessageStanza = StanzaNode<
   )[]
 >;
 
-export type PeerMessageStanza = StanzaNode<
-  "message",
-  {
-    category: "peer";
-    from: string;
-    id: string;
-    offline?: string;
-    peer_recipient_username?: string;
-    privacy_sensitive?: "1";
-    push_priority?: "high" | "high_force" | "low";
-    sts?: string;
-    t: string;
-    type: "text";
-    verified_level?: "high" | "low" | "unknown";
-    verified_name?: string;
-  },
-  (
-    | StanzaNode<"bot", {}>
-    | StanzaNode<"device-identity", {}, Uint8Array | string>
-    | StanzaNode<
-        "enc",
-        {
-          count?: string;
-          "decrypt-fail"?: "hide";
-          mediatype?: "1p_sticker" | "audio" | "avatar_sticker" | "buttons_response" | "cataloglink" | "chat_theme" | "collection" | "contact" | "contact_array" | "document" | "feed_reshare" | "genai_sticker" | "gif" | "group_history" | "history" | "image" | "instant_image" | "instant_video" | "list" | "list_response" | "location" | "motion_photo" | "motion_video" | "music" | "native_flow_response" | "order" | "product" | "productlink" | "ptt" | "ptv" | "request_location" | "request_location_update" | "sticker" | "sticker_pack" | "story_reply" | "url" | "user_created_sticker" | "vcard" | "video" | "xma";
-          native_flow_name?: "a2ui_reply_action" | "account_authentication_request" | "address_message" | "api_signup" | "call_permission_request" | "form_message" | "galaxy_message" | "menu_options";
-          session_type?: "pq";
-          state?: "false" | "true";
-          sticker_type?: "avatar";
-          type: "msg" | "pkmsg";
-          v: string;
-        },
-        Uint8Array | string
-      >
-    | StanzaNode<
-        "meta",
-        {
-          appdata?: "default" | "group_history" | "group_root_key_share" | "history" | "member_tag" | "tee_tool_response";
-          type: "CoexStateSync";
-          view_once?: "true";
-        }
-      >
-    | StanzaNode<"padding", {}, Uint8Array | string>
-    | StanzaNode<"registration", {}, Uint8Array | string>
-    | StanzaNode<
-        "reporting",
-        {
-          validation_policy?: "log_missing_reporting_token" | "reject";
-        },
-        (
-          | StanzaNode<"reporting_tag", {}, Uint8Array | string>
-          | StanzaNode<
-              "reporting_token",
-              {
-                v?: string;
-              },
-              Uint8Array | string
-            >
-        )[]
-      >
-    | StanzaNode<"ta_pad", {}, Uint8Array | string>
-    | StanzaNode<
-        "verified_name",
-        {
-          v?: string;
-          verified_level?: "high" | "low" | "unknown";
-        },
-        Uint8Array | string
-      >
-  )[]
->;
-
 export type ReceiptStanza = StanzaNode<
   "receipt",
   {
+    category?: "peer";
     class?: "status";
     edit?: "0" | "1" | "7";
     from: string;
@@ -1157,7 +1072,7 @@ export type ReceiptStanza = StanzaNode<
     participant?: string;
     recipient?: string;
     sender_pn?: string;
-    t: string;
+    t?: string;
     type?: string;
   },
   (
@@ -1353,121 +1268,6 @@ export type ReceiptStanza = StanzaNode<
   )[]
 >;
 
-export type PeerReceiptStanza = StanzaNode<
-  "receipt",
-  {
-    category?: "peer";
-    from: string;
-    id: string;
-    offline?: string;
-    t?: string;
-    type: "error" | "hist_sync" | "peer_msg" | "retry" | "server-error";
-  },
-  (
-    | StanzaNode<
-        "encrypt",
-        {},
-        (
-          | StanzaNode<"enc_iv", {}, Uint8Array | string>
-          | StanzaNode<"enc_p", {}, Uint8Array | string>
-        )[]
-      >
-    | StanzaNode<
-        "error",
-        {
-          reason?: "1002" | "1007" | "1008";
-          sub_type?: "content" | "title";
-          type: "hsm-envelope-mismatch" | "structure-unavailable";
-        }
-      >
-    | StanzaNode<
-        "keys",
-        {},
-        (
-          | StanzaNode<"device-identity", {}, Uint8Array | string>
-          | StanzaNode<"identity", {}, Uint8Array | string>
-          | StanzaNode<
-              "identity_auth",
-              {
-                version?: string;
-              },
-              (
-                | StanzaNode<"certs", {}, StanzaNode<"cert", {}, Uint8Array | string>[]>
-                | StanzaNode<"signature", {}, Uint8Array | string>
-              )[]
-            >
-          | StanzaNode<
-              "key",
-              {},
-              (
-                | StanzaNode<"id", {}, Uint8Array | string>
-                | StanzaNode<"value", {}, Uint8Array | string>
-              )[]
-            >
-          | StanzaNode<
-              "non_e2ee_attestation",
-              {
-                account_type?: "hybrid_e2ee" | "non_e2ee";
-              },
-              (
-                | StanzaNode<"signature", {}, Uint8Array | string>
-                | StanzaNode<"value", {}, Uint8Array | string>
-              )[]
-            >
-          | StanzaNode<
-              "pq",
-              {},
-              (
-                | StanzaNode<"id", {}, Uint8Array | string>
-                | StanzaNode<"signature", {}, Uint8Array | string>
-                | StanzaNode<"value", {}, Uint8Array | string>
-              )[]
-            >
-          | StanzaNode<
-              "pqkey",
-              {},
-              (
-                | StanzaNode<"id", {}, Uint8Array | string>
-                | StanzaNode<"signature", {}, Uint8Array | string>
-                | StanzaNode<"value", {}, Uint8Array | string>
-              )[]
-            >
-          | StanzaNode<
-              "skey",
-              {},
-              (
-                | StanzaNode<"id", {}, Uint8Array | string>
-                | StanzaNode<"signature", {}, Uint8Array | string>
-                | StanzaNode<"value", {}, Uint8Array | string>
-              )[]
-            >
-          | StanzaNode<"type", {}, Uint8Array | string>
-        )[]
-      >
-    | StanzaNode<"padding", {}, Uint8Array | string>
-    | StanzaNode<"registration", {}, Uint8Array | string>
-    | StanzaNode<
-        "retry",
-        {
-          count: string;
-          error?: string;
-          id: string;
-          session?: "new";
-          t: string;
-          v?: "1";
-        }
-      >
-    | StanzaNode<
-        "rmr",
-        {
-          from_me: "false" | "true";
-          jid: string;
-          participant?: string;
-        }
-      >
-  )[]
->;
-
 export type SetPreKeysRequest = StanzaNode<
   "iq",
   {
@@ -1629,17 +1429,10 @@ export type IncomingStanza =
   | PairDeviceStanza
   | PairSuccessStanza
   | EdgeRoutingStanza
-  | StreamErrorCodeStanza
-  | StreamErrorConflictStanza
-  | StreamErrorAckKickStanza
-  | StreamErrorBadMacStanza
-  | StreamErrorPingKickStanza
-  | StreamErrorXmlStanza
+  | StreamErrorStanza
   | ServerPingStanza
   | MessageStanza
-  | PeerMessageStanza
-  | ReceiptStanza
-  | PeerReceiptStanza;
+  | ReceiptStanza;
 
 /** requests whose reply is known */
 export type StanzaQuery =
