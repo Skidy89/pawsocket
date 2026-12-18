@@ -1,5 +1,5 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
-import { getChild } from "../../utils/WABinary";
+import { getChild, type Matched } from "../../utils/WABinary";
 import { toError } from "../../utils/utils";
 
 /**
@@ -17,7 +17,10 @@ export interface NodeFilter {
 /** a filter object, or a predicate for anything a filter can't express */
 export type NodeMatcher = NodeFilter | ((node: BinaryNode) => boolean);
 
-export type NodeHandler = (node: BinaryNode) => void | Promise<void>;
+export type NodeHandler<N = BinaryNode> = (node: N) => void | Promise<void>;
+
+/** a predicate that also tells TypeScript what the node is */
+export type NodeGuard<N extends BinaryNode> = (node: BinaryNode) => node is N;
 
 export interface NodeRouteOptions {
   /** remove the handler after its first match */
@@ -62,6 +65,21 @@ export class NodeRouter {
   constructor(private readonly onError: (error: Error) => void) {}
 
   /** adds a handler; returns a function that removes it */
+  on<N extends BinaryNode>(
+    matcher: NodeGuard<N>,
+    handler: NodeHandler<N>,
+    options?: NodeRouteOptions,
+  ): () => void;
+  on<const F extends NodeFilter>(
+    matcher: F,
+    handler: NodeHandler<Matched<F>>,
+    options?: NodeRouteOptions,
+  ): () => void;
+  on(
+    matcher: NodeMatcher,
+    handler: NodeHandler,
+    options?: NodeRouteOptions,
+  ): () => void;
   on(
     matcher: NodeMatcher,
     handler: NodeHandler,
@@ -76,11 +94,29 @@ export class NodeRouter {
     return () => this.remove(route);
   }
 
+  once<N extends BinaryNode>(
+    matcher: NodeGuard<N>,
+    handler: NodeHandler<N>,
+  ): () => void;
+  once<const F extends NodeFilter>(
+    matcher: F,
+    handler: NodeHandler<Matched<F>>,
+  ): () => void;
+  once(matcher: NodeMatcher, handler: NodeHandler): () => void;
   once(matcher: NodeMatcher, handler: NodeHandler): () => void {
     return this.on(matcher, handler, { once: true });
   }
 
   /** resolves with the first node that matches, or rejects after `timeoutMs` */
+  waitFor<N extends BinaryNode>(
+    matcher: NodeGuard<N>,
+    timeoutMs?: number,
+  ): Promise<N>;
+  waitFor<const F extends NodeFilter>(
+    matcher: F,
+    timeoutMs?: number,
+  ): Promise<Matched<F>>;
+  waitFor(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode>;
   waitFor(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode> {
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;

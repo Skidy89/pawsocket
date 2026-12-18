@@ -6,7 +6,8 @@
     "typecheck": "bun check",
     "proto:extract": "bunx proto-extract",
     "proto:gen": "bun scripts/impl-proto.ts",
-    "stanzas:gen": "bun scripts/gen-stanzas.ts"
+    "stanzas:gen": "bun scripts/gen-stanzas.ts",
+    "example": "bun example/_live.ts sqlite"
   },
   "devDependencies": {
     "@types/bun": "latest",
@@ -20,6 +21,7 @@
   "dependencies": {
     "@skidy89/signal-protocol": "0.0.6",
     "long": "^5.3.2",
+    "lru-cache": "^11.6.0",
     "protobufjs": "^8.8.1",
     "qrcode-terminal": "^0.12.0"
   }

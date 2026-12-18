@@ -19,5 +19,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noPropertyAccessFromIndexSignature": true
-  }
+  },
+  "include": ["src", "scripts", "example"],
+  "exclude": ["node_modules", "dist"]
 }

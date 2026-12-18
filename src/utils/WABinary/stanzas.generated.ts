@@ -44,7 +44,25 @@ export type FailureStanza = StanzaNode<
     logout_secondary_button_text?: string;
     logout_secondary_button_url?: string;
     message?: string;
-    reason: "400" | "401" | "402" | "403" | "405" | "406" | "409" | "412" | "413" | "414" | "415" | "416" | "417" | "418" | "419" | "500" | "501" | "503";
+    reason:
+      | "400"
+      | "401"
+      | "402"
+      | "403"
+      | "405"
+      | "406"
+      | "409"
+      | "412"
+      | "413"
+      | "414"
+      | "415"
+      | "416"
+      | "417"
+      | "418"
+      | "419"
+      | "500"
+      | "501"
+      | "503";
     retry?: string;
     scope?: "parental" | "youth";
     source_acct?: string;
@@ -130,7 +148,11 @@ export type EdgeRoutingStanza = StanzaNode<
   {
     from: "s.whatsapp.net";
   },
-  StanzaNode<"edge_routing", {}, StanzaNode<"routing_info", {}, Uint8Array | string>[]>[]
+  StanzaNode<
+    "edge_routing",
+    {},
+    StanzaNode<"routing_info", {}, Uint8Array | string>[]
+  >[]
 >;
 
 export type StreamErrorStanza = StanzaNode<
@@ -214,7 +236,8 @@ export type MessageStanza = StanzaNode<
     tb_cooldown?: string;
     tb_expiration_ts?: string;
     thread_id?: string;
-    type?: "event" | "media" | "medianotify" | "pay" | "poll" | "reaction" | "text";
+    type?:
+      "event" | "media" | "medianotify" | "pay" | "poll" | "reaction" | "text";
     username?: string;
     verified_level?: "high" | "low" | "unknown";
     verified_name?: string;
@@ -226,7 +249,8 @@ export type MessageStanza = StanzaNode<
         {
           accept_ts?: string;
           actual_actors?: string;
-          auto_response?: "country" | "es" | "react" | "sys_msg_version" | "tos3" | "true";
+          auto_response?:
+            "country" | "es" | "react" | "sys_msg_version" | "tos3" | "true";
           campaign_id?: string;
           free_reserved_msgs?: string;
           host_storage?: string;
@@ -251,7 +275,8 @@ export type MessageStanza = StanzaNode<
               {
                 app_id?: string;
                 auth_block_recent_registers?: "false" | "true";
-                bm_message_limit_status?: "message_limit_reached" | "under_limit";
+                bm_message_limit_status?:
+                  "message_limit_reached" | "under_limit";
                 campaign_id?: string;
                 client_token?: string;
                 delivery_type?: "on_demand" | "scheduled";
@@ -263,12 +288,24 @@ export type MessageStanza = StanzaNode<
                 is_zero_rated_template?: "false" | "true";
                 mask_linked_devices_without_resend?: "false" | "true";
                 nascent_market_holdout_shadow_paused?: "false" | "true";
-                optimization_goal?: "delivery" | "impressions" | "link_clicks" | "no_optimization" | "offsite_conversions" | "replies";
+                optimization_goal?:
+                  | "delivery"
+                  | "impressions"
+                  | "link_clicks"
+                  | "no_optimization"
+                  | "offsite_conversions"
+                  | "replies";
                 partner_id?: string;
                 price?: string;
                 quality_flag?: string;
                 should_bypass_integrity_phone_limit?: "false" | "true";
-                source_type?: "ads_manager" | "graph_api" | "maiba" | "maiba_ai_hub" | "marketing_messages_with_optimizations" | "unified_inbox";
+                source_type?:
+                  | "ads_manager"
+                  | "graph_api"
+                  | "maiba"
+                  | "maiba_ai_hub"
+                  | "marketing_messages_with_optimizations"
+                  | "unified_inbox";
                 template_id?: string;
                 tier_type?: "tier3" | "tier6_matched" | "tier6_unmatched";
                 vertical?: string;
@@ -357,7 +394,13 @@ export type MessageStanza = StanzaNode<
               "quality_control",
               {
                 decision_id?: string;
-                source_type?: "ads_manager" | "maiba" | "maiba_ai_hub" | "marketing_messages_with_optimizations" | "third_party" | "unified_inbox";
+                source_type?:
+                  | "ads_manager"
+                  | "maiba"
+                  | "maiba_ai_hub"
+                  | "marketing_messages_with_optimizations"
+                  | "third_party"
+                  | "unified_inbox";
               },
               StanzaNode<
                 "decision_source",
@@ -409,7 +452,15 @@ export type MessageStanza = StanzaNode<
           "decrypt-fail"?: "hide";
           duration?: string;
           mediatype?: string;
-          native_flow_name?: "a2ui_reply_action" | "account_authentication_request" | "address_message" | "api_signup" | "call_permission_request" | "form_message" | "galaxy_message" | "menu_options";
+          native_flow_name?:
+            | "a2ui_reply_action"
+            | "account_authentication_request"
+            | "address_message"
+            | "api_signup"
+            | "call_permission_request"
+            | "form_message"
+            | "galaxy_message"
+            | "menu_options";
           session_type?: "pq";
           state?: "false" | "true";
           sticker_type?: "avatar";
@@ -447,7 +498,13 @@ export type MessageStanza = StanzaNode<
     | StanzaNode<
         "meta",
         {
-          appdata?: "default" | "group_history" | "group_root_key_share" | "history" | "member_tag" | "tee_tool_response";
+          appdata?:
+            | "default"
+            | "group_history"
+            | "group_root_key_share"
+            | "history"
+            | "member_tag"
+            | "tee_tool_response";
           biz_source?: "smb_mm" | "smb_promo";
           capi?: "true";
           capi_shard_routing_strategy?: "group" | "sender";
@@ -466,10 +523,20 @@ export type MessageStanza = StanzaNode<
           is_status_mention?: "true";
           is_status_message?: "true";
           liveloc_mode?: "lid" | "pn";
-          message_association_type?: "av1_video_dual_upload" | "experimental" | "hd_image_dual_upload" | "hd_video_dual_upload" | "hevc_video_dual_upload" | "media_poll" | "motion_photo" | "poll_add_option" | "sticker_annotation";
+          message_association_type?:
+            | "av1_video_dual_upload"
+            | "experimental"
+            | "hd_image_dual_upload"
+            | "hd_video_dual_upload"
+            | "hevc_video_dual_upload"
+            | "media_poll"
+            | "motion_photo"
+            | "poll_add_option"
+            | "sticker_annotation";
           origin?: "ctwa";
           original_msg_t?: string;
-          polltype?: "add_option" | "creation" | "edit" | "result_snapshot" | "vote";
+          polltype?:
+            "add_option" | "creation" | "edit" | "result_snapshot" | "vote";
           push_eligible?: "true";
           read?: "true";
           recipient_country_code?: string;
@@ -480,7 +547,12 @@ export type MessageStanza = StanzaNode<
           st?: string;
           status_mentioned?: "true";
           status_setting?: "allowlist" | "contacts" | "customlist" | "denylist";
-          tag_reason?: "new_member" | "rereg_recovery_request" | "rereg_recovery_response" | "user_delete" | "user_update";
+          tag_reason?:
+            | "new_member"
+            | "rereg_recovery_request"
+            | "rereg_recovery_response"
+            | "user_delete"
+            | "user_update";
           target_chat_jid?: string;
           target_chat_jid_lid?: string;
           target_id?: string;
@@ -777,7 +849,15 @@ export type MessageStanza = StanzaNode<
           "tracking-url"?: string;
           "transaction-created-timestamp"?: string;
           "transaction-estimated-delivery-timestamp"?: string;
-          "transaction-type"?: "br" | "incentive" | "p2m" | "p2p" | "payout" | "remittance" | "upi" | "upi_lite";
+          "transaction-type"?:
+            | "br"
+            | "incentive"
+            | "p2m"
+            | "p2p"
+            | "payout"
+            | "remittance"
+            | "upi"
+            | "upi_lite";
           "transaction-updated-timestamp"?: string;
           transaction_id?: string;
           transaction_referral?: string;
@@ -908,7 +988,18 @@ export type MessageStanza = StanzaNode<
                 "amount-rule"?: "EXACT" | "MAX";
                 "end-ts"?: string;
                 "error-code"?: string;
-                "frequency-rule"?: "ASPRESENTED" | "BIMONTHLY" | "DAILY" | "FORTNIGHTLY" | "HALFYEARLY" | "MONTHLY" | "ONETIME" | "QUARTERLY" | "UNKNOWN" | "WEEKLY" | "YEARLY";
+                "frequency-rule"?:
+                  | "ASPRESENTED"
+                  | "BIMONTHLY"
+                  | "DAILY"
+                  | "FORTNIGHTLY"
+                  | "HALFYEARLY"
+                  | "MONTHLY"
+                  | "ONETIME"
+                  | "QUARTERLY"
+                  | "UNKNOWN"
+                  | "WEEKLY"
+                  | "YEARLY";
                 "is-revocable"?: "0" | "1";
                 "mandate-name"?: string;
                 "mandate-no"?: string;
@@ -1083,7 +1174,15 @@ export type ReceiptStanza = StanzaNode<
           host_storage?: string;
           privacy_mode_ts?: string;
           reason?: string;
-          source?: "body-link" | "cta-app" | "cta-call" | "cta-url" | "media-doc" | "media-image" | "media-video" | "quick-reply";
+          source?:
+            | "body-link"
+            | "cta-app"
+            | "cta-call"
+            | "cta-url"
+            | "media-doc"
+            | "media-image"
+            | "media-video"
+            | "quick-reply";
           value?: string;
         },
         StanzaNode<
@@ -1097,7 +1196,8 @@ export type ReceiptStanza = StanzaNode<
               paid_convo_id?: string;
               pricing_category?: string;
               pricing_model?: "CBP" | "NBP" | "PMP";
-              pricing_type?: "free_customer_service" | "free_entry_point" | "regular";
+              pricing_type?:
+                "free_customer_service" | "free_entry_point" | "regular";
             },
             (
               | StanzaNode<
@@ -1150,7 +1250,11 @@ export type ReceiptStanza = StanzaNode<
         {
           reason?: "1002" | "1007" | "1008" | "lid";
           sub_type?: "content" | "title";
-          type?: "feature-incapable" | "hsm-envelope-mismatch" | "order-status-update-failed" | "structure-unavailable";
+          type?:
+            | "feature-incapable"
+            | "hsm-envelope-mismatch"
+            | "order-status-update-failed"
+            | "structure-unavailable";
         }
       >
     | StanzaNode<
@@ -1165,7 +1269,11 @@ export type ReceiptStanza = StanzaNode<
                 version?: string;
               },
               (
-                | StanzaNode<"certs", {}, StanzaNode<"cert", {}, Uint8Array | string>[]>
+                | StanzaNode<
+                    "certs",
+                    {},
+                    StanzaNode<"cert", {}, Uint8Array | string>[]
+                  >
                 | StanzaNode<"signature", {}, Uint8Array | string>
               )[]
             >
@@ -1551,7 +1659,11 @@ export type LinkCodeNotification = StanzaNode<
     },
     (
       | StanzaNode<"link_code_pairing_ref", {}, Uint8Array | string>
-      | StanzaNode<"link_code_pairing_wrapped_primary_ephemeral_pub", {}, Uint8Array | string>
+      | StanzaNode<
+          "link_code_pairing_wrapped_primary_ephemeral_pub",
+          {},
+          Uint8Array | string
+        >
       | StanzaNode<"primary_identity_pub", {}, Uint8Array | string>
     )[]
   >[]

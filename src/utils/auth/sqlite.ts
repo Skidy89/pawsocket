@@ -1,25 +1,42 @@
 import { Database } from "bun:sqlite";
-import { BufferJSON } from "../buffer-json";
-import { initAuthCreds, type AuthCreds, type AuthState } from "./login";
 
-/** keeps creds and signal keys in one SQLite file, so a session survives restarts */
+import { decodeCreds, encodeCreds, isSignalKeyType, keyCodecs } from "./codec";
+import {
+  initAuthCreds,
+  type AuthState,
+  type SignalKeyData,
+  type SignalKeyType,
+  type SignalKeyTypes,
+} from "./login";
+
+/** `PRAGMA user_version`: 0 held JSON text, 1 holds protobuf (AuthProto) */
+
+
+const encodeKey = <T extends SignalKeyType>(
+  type: T,
+  value: SignalKeyTypes[T],
+) => keyCodecs[type].encode(value);
+
+
+
+/** keeps creds and signal keys in one SQLite file as protobuf, so a session survives restarts */
 export const makeSqliteAuthState = (path: string): AuthState => {
   const db = new Database(path, { create: true });
-  db.run("PRAGMA journal_mode = WAL");
-  db.run(
-    "CREATE TABLE IF NOT EXISTS creds (id TEXT PRIMARY KEY, value TEXT NOT NULL)",
-  );
-  db.run(
-    "CREATE TABLE IF NOT EXISTS keys (type TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (type, id))",
-  );
+  try {
+    db.run("PRAGMA journal_mode = WAL");
 
-  const readCreds = db.query<{ value: string }, [string]>(
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+
+  const readCreds = db.query<{ value: Uint8Array }, [string]>(
     "SELECT value FROM creds WHERE id = ?",
   );
   const writeCreds = db.query(
     "INSERT INTO creds (id, value) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value",
   );
-  const readKey = db.query<{ value: string }, [string, string]>(
+  const readKey = db.query<{ value: Uint8Array }, [string, string]>(
     "SELECT value FROM keys WHERE type = ? AND id = ?",
   );
   const writeKey = db.query(
@@ -28,34 +45,37 @@ export const makeSqliteAuthState = (path: string): AuthState => {
   const deleteKey = db.query("DELETE FROM keys WHERE type = ? AND id = ?");
 
   const stored = readCreds.get("creds");
-  const creds: AuthCreds = stored
-    ? BufferJSON.parse<AuthCreds>(stored.value)
-    : initAuthCreds();
-
+  const creds = stored ? decodeCreds(stored.value) : initAuthCreds();
   const saveCreds = async () => {
-    writeCreds.run("creds", BufferJSON.stringify(creds));
+    writeCreds.run("creds", encodeCreds(creds));
   };
-  if (!stored) writeCreds.run("creds", BufferJSON.stringify(creds));
+  if (!stored) writeCreds.run("creds", encodeCreds(creds));
 
-  const setKeys = db.transaction(
-    (data: Record<string, Record<string, unknown>>) => {
-      for (const [type, entries] of Object.entries(data)) {
-        for (const [id, value] of Object.entries(entries)) {
-          if (value === null || value === undefined) deleteKey.run(type, id);
-          else writeKey.run(type, id, BufferJSON.stringify(value));
-        }
-      }
-    },
-  );
+  const setBucket = <T extends SignalKeyType>(
+    type: T,
+    entries: Record<string, SignalKeyTypes[T] | null> | undefined,
+  ) => {
+    for (const [id, value] of Object.entries(entries ?? {})) {
+      if (value === null || value === undefined) deleteKey.run(type, id);
+      else writeKey.run(type, id, encodeKey(type, value as SignalKeyTypes[T]));
+    }
+  };
+  const setKeys = db.transaction((data: SignalKeyData) => {
+    for (const type of Object.keys(data)) {
+      if (!isSignalKeyType(type)) throw new Error(`Unknown key type "${type}"`);
+      setBucket(type, data[type]);
+    }
+  });
 
   return {
     creds,
     keys: {
-      async get<T>(type: string, ids: string[]) {
-        const out: Record<string, T> = {};
+      async get(type, ids) {
+        const { decode } = keyCodecs[type];
+        const out: Record<string, ReturnType<typeof decode>> = {};
         for (const id of ids) {
           const row = readKey.get(type, id);
-          if (row) out[id] = BufferJSON.parse<T>(row.value);
+          if (row) out[id] = decode(row.value);
         }
         return out;
       },

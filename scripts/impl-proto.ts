@@ -3,10 +3,8 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 
 const root = path.resolve(import.meta.dir, "..");
-const protoDir = path.join(root, "WAProto");
-const protoFile = path.join(protoDir, "WAProto.proto");
-const outJs = path.join(protoDir, "index.js");
-const outDts = path.join(protoDir, "index.d.ts");
+/** each is a folder holding `<name>.proto`; pass names as arguments to generate only those */
+const PROTOS = ["WAProto", "AuthProto"];
 
 const run = async (bin: string, args: string[]): Promise<void> => {
   const proc = Bun.spawn([process.execPath, "run", bin, ...args], {
@@ -22,7 +20,12 @@ const run = async (bin: string, args: string[]): Promise<void> => {
   }
 };
 
-const main = async (): Promise<void> => {
+const generate = async (name: string): Promise<void> => {
+  const protoDir = path.join(root, name);
+  const protoFile = path.join(protoDir, `${name}.proto`);
+  const outJs = path.join(protoDir, "index.js");
+  const outDts = path.join(protoDir, "index.d.ts");
+
   if (!existsSync(protoFile)) {
     throw new Error(`Missing ${protoFile}`);
   }
@@ -32,6 +35,7 @@ const main = async (): Promise<void> => {
     "static-module",
     "-w",
     "es6",
+    ...(name === "WAProto" ? [] : ["-r", name]),
     "--no-bundle",
     "--no-delimited",
     "--no-verify",
@@ -61,6 +65,11 @@ const main = async (): Promise<void> => {
   console.log(
     `Generated ${path.relative(root, outJs)} and ${path.relative(root, outDts)}`,
   );
+};
+
+const main = async (): Promise<void> => {
+  const names = process.argv.slice(2);
+  for (const name of names.length ? names : PROTOS) await generate(name);
 };
 
 main().catch((error: unknown) => {
