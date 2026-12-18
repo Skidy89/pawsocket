@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "bun check",
     "proto:extract": "bunx proto-extract",
-    "proto:gen": "bun scripts/impl-proto.ts"
+    "proto:gen": "bun scripts/impl-proto.ts",
+    "stanzas:gen": "bun scripts/gen-stanzas.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
