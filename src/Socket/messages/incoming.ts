@@ -3,7 +3,6 @@ import { proto } from "../../../WAProto";
 import {
   areJidsSameUser,
   getBinaryContent,
-  getChild,
   getChildren,
   isGroupJid,
   isUserJid,
@@ -67,6 +66,7 @@ export class Messages {
       (node) => isPrivateMessage(node) || isGroupMessage(node),
       (node) => this.onMessage(node),
     );
+    this.sock.onNode((node) => node.tag === 'notification', (node) => this.handleNotification(node));
   }
 
   private async onMessage(node: MessageStanza) {
@@ -82,32 +82,10 @@ export class Messages {
     }
   }
   private async handleNotification(node: BinaryNode) {
-    const notification = getChild(node, "notification");
-    if (!notification) return;
-    const type = notification.attrs["type"];
-    if (!type) return;
-    const from = jidNormalizedUser(notification.attrs["from"]!);
-    if (!from) return;
-    switch (type) {
-      case "newsletter": {
-
-        break;
-      }
-      case "mex": {
-
-        break;
-      }
-      case "server_sync": {
-
-      }
-      break
-      case "gp:2": {
-
-        break;
-      }
-
-
+    try {
       
+    } finally {
+      this.sock.sendAck(node);
     }
   }
 
