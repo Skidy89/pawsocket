@@ -1,21 +1,51 @@
+import type { proto } from "../../../WAProto";
 import { Curve, signedKeyPair, type KeyPair } from "../../crypto";
 import crypto from "crypto";
 
 export type State = "idle" | "connecting" | "handshake" | "open" | "closed";
-
+export type ProtocolAddress = {
+  name: string; // jid
+  deviceId: number;
+};
+export type SignalIdentity = {
+  identifier: ProtocolAddress;
+  identifierKey: Uint8Array;
+};
 export interface AuthCreds {
   noiseKey: KeyPair;
   signedIdentityKey: KeyPair;
   signedPreKey: { keyPair: KeyPair; signature: Buffer; keyId: number };
   registrationId: number;
   advSecretKey: string;
+  registered?: boolean;
+  platform?: string;
+  signalIdentities?: SignalIdentity[];
+  account?: proto.ADVSignedDeviceIdentity.$Properties;
   me?: { id: string; name?: string; lid?: string };
+  routingInfo?: Buffer;
+  dnsDomain?: string;
+  lastAccountSyncTimestamp?: number;
+  nextPreKeyId?: number;
+  firstUnuploadedPreKeyId?: number;
 }
 
-export type SignalKeyData = Record<string, Record<string, unknown | null>>;
+export interface SignalKeyTypes {
+  "pre-key": KeyPair;
+  session: Uint8Array;
+  "sender-key": Uint8Array;
+}
+
+export type SignalKeyType = keyof SignalKeyTypes;
+
+export type SignalKeyData = {
+  [T in SignalKeyType]?: Record<string, SignalKeyTypes[T] | null>;
+};
 
 export interface SignalKeyStore {
-  get<T = unknown>(type: string, ids: string[]): Promise<Record<string, T>>;
+  get<T extends SignalKeyType>(
+    type: T,
+    ids: string[],
+  ): Promise<Record<string, SignalKeyTypes[T]>>;
   set(data: SignalKeyData): Promise<void>;
 }
 

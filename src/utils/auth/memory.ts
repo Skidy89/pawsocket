@@ -1,4 +1,9 @@
-import { initAuthCreds, type AuthState } from "./login";
+import {
+  initAuthCreds,
+  type AuthState,
+  type SignalKeyType,
+  type SignalKeyTypes,
+} from "./login";
 
 export const makeMemoryAuthState = (): AuthState => {
   const keys = new Map<string, Map<string, unknown>>();
@@ -6,12 +11,12 @@ export const makeMemoryAuthState = (): AuthState => {
   return {
     creds: initAuthCreds(),
     keys: {
-      async get<T>(type: string, ids: string[]) {
+      async get<T extends SignalKeyType>(type: T, ids: string[]) {
         const bucket = keys.get(type);
-        const out: Record<string, T> = {};
+        const out: Record<string, SignalKeyTypes[T]> = {};
         for (const id of ids) {
           const value = bucket?.get(id);
-          if (value !== undefined) out[id] = value as T;
+          if (value !== undefined) out[id] = value as SignalKeyTypes[T];
         }
         return out;
       },

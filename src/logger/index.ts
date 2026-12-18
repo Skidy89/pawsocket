@@ -1,28 +1,44 @@
+import { inspect } from "node:util";
+
 export class Logger {
   constructor(private readonly debug = false) {}
 
-  private write(level: string, color: string, ...args: unknown[]) {
+  private write(level: string, color: number, ...args: unknown[]) {
     if (!this.debug) return;
 
-    const timestamp = new Date().toLocaleTimeString();
+    const timestamp = new Date().toISOString().slice(11, 23);
+
+    const message = args
+      .map((value) =>
+        inspect(value, {
+          colors: true,
+          depth: 5,
+          compact: true,
+          breakLength: Infinity,
+          maxArrayLength: Infinity,
+          maxStringLength: Infinity,
+        }),
+      )
+      .join(" ");
 
     console.log(
-      `%c${timestamp} %c${level}`,
-      "color: gray",
-      `color: ${color}; font-weight: bold`,
-      ...args,
+      `\x1b[90m[${timestamp}]\x1b[0m \x1b[${color}m${level.padEnd(5)}\x1b[0m ${message}`,
     );
   }
 
   log(...args: unknown[]) {
-    this.write("INFO", "#60a5fa", ...args);
+    this.write("INFO", 36, ...args);
   }
 
   warn(...args: unknown[]) {
-    this.write("WARN", "#facc15", ...args);
+    this.write("WARN", 33, ...args);
   }
 
   error(...args: unknown[]) {
-    this.write("ERROR", "#f87171", ...args);
+    this.write("ERROR", 31, ...args);
+  }
+
+  debugLog(...args: unknown[]) {
+    this.write("DEBUG", 90, ...args);
   }
 }

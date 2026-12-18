@@ -3,6 +3,7 @@ import { proto } from "../../WAProto";
 import type { Browser, ResolvedConfig } from "../config";
 import { KEY_BUNDLE_TYPE } from "../crypto";
 import type { AuthCreds } from "./auth";
+import { encodeBigEndian } from "./utils";
 
 export enum CompanionWebClientType {
   UNKNOWN = 0,
@@ -41,12 +42,6 @@ export const getCompanionWebClientType = ([
     BROWSER_TO_COMPANION_WEB_CLIENT[browserName] ||
     CompanionWebClientType.OTHER_WEB_CLIENT
   );
-};
-
-const encodeBigEndian = (value: number, bytes = 4) => {
-  const buf = Buffer.alloc(bytes);
-  buf.writeUIntBE(value, 0, bytes);
-  return buf;
 };
 
 const userAgent = (config: ResolvedConfig): proto.ClientPayload.IUserAgent => ({

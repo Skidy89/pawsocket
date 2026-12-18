@@ -1,4 +1,4 @@
-import type { SignalKeyStore } from "./login";
+import type { SignalKeyStore, SignalKeyType, SignalKeyTypes } from "./login";
 
 /**
  * The `CachedKeys` feature: an LRU of recently used keys in front of a store.
@@ -23,21 +23,21 @@ export const withCachedKeys = (
   };
 
   return {
-    async get<T>(type: string, ids: string[]) {
-      const out: Record<string, T> = {};
+    async get<T extends SignalKeyType>(type: T, ids: string[]) {
+      const out: Record<string, SignalKeyTypes[T]> = {};
       const missing: string[] = [];
       for (const id of ids) {
         const key = cacheKey(type, id);
         if (cache.has(key)) {
           const value = cache.get(key);
           remember(key, value); // mark as recently used
-          out[id] = value as T;
+          out[id] = value as SignalKeyTypes[T];
         } else {
           missing.push(id);
         }
       }
       if (missing.length) {
-        const fetched = await store.get<T>(type, missing);
+        const fetched = await store.get(type, missing);
         for (const [id, value] of Object.entries(fetched)) {
           remember(cacheKey(type, id), value);
           out[id] = value;
