@@ -7,7 +7,6 @@ import { handleReceipt } from "./receipt";
 import { handleFailure, handleStreamError } from "./stream";
 import { handleSuccess } from "./success";
 
-
 export * from "./call";
 export * from "./dirty";
 export * from "./ib";
@@ -31,5 +30,8 @@ export const registerConnectionHandlers = (sock: Socket) => {
   sock.onNode({ tag: "ib", child: "dirty" }, (node) => handleDirty(sock, node));
   sock.onNode({ tag: "call" }, (node) => handleCall(sock, node));
   sock.onNode({ tag: "receipt" }, (node) => handleReceipt(sock, node));
-
+  sock.onNode({ tag: "ack", attrs: { class: "receipt" } }, (node) => {
+    const { error, type, id } = node.attrs;
+    if (error) sock.logger?.warn("[ACK] receipt refused", { id, type, error });
+  });
 };

@@ -123,11 +123,14 @@ describe("BetterReconnect", () => {
   test("end() while trying rejects connect()", async () => {
     const { sock, server } = setup({ features: ["BetterReconnect"] });
     server.refusing = Infinity;
-    const connecting = sock.connect();
-    const failed = expect(connecting).rejects.toThrow("Stopped connecting");
+    // expect().rejects on a promise that is still pending blocks bun's event loop
+    const failed = sock.connect().then(
+      () => "connected",
+      (error: Error) => error.message,
+    );
     await until(() => server.attempts > 2);
     await sock.end();
-    await failed;
+    expect(await failed).toBe("Stopped connecting");
     const { attempts } = server;
     await Bun.sleep(20);
     expect(server.attempts).toBe(attempts);
