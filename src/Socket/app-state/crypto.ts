@@ -1,10 +1,6 @@
+import { CryptoHasher } from "bun";
 import { timingSafeEqual } from "node:crypto";
-import {
-  appStateContentMac,
-  appStateExpandKeys,
-  appStateIndexMac,
-  appStateLthash,
-} from "@skidy89/signal-protocol";
+import { appStateExpandKeys, appStateLthash } from "@skidy89/signal-protocol";
 import { aesDecrypt, aesEncrypt, hmacSign } from "../../crypto";
 import * as proto from "../../../WAProto";
 import { AppStateError } from "./errors";
@@ -96,6 +92,27 @@ export const updateHash = (
   removed: Buffer[],
   added: Buffer[],
 ): Buffer => appStateLthash(hash, removed, added);
+
+// two MACs per mutation: HMAC in JS beats a napi call for inputs this small
+const appStateIndexMac = (index: Uint8Array, key: Buffer) =>
+  new CryptoHasher("sha256", key).update(index).digest();
+
+const appStateContentMac = (
+  operation: Operation,
+  data: Uint8Array,
+  keyId: Uint8Array,
+  key: Buffer,
+) => {
+  const keyIdLength = Buffer.alloc(8);
+  keyIdLength.writeUInt8((keyId.length + 1) & 0xff, 7);
+  return new CryptoHasher("sha512", key)
+    .update(Buffer.of(operation + 1))
+    .update(keyId)
+    .update(data)
+    .update(keyIdLength)
+    .digest()
+    .subarray(0, MAC_LENGTH);
+};
 
 export const indexMacOf = (key: AppStateKey, index: readonly string[]) =>
   appStateIndexMac(Buffer.from(JSON.stringify(index)), key.index).toString(

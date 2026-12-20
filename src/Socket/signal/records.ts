@@ -1,3 +1,4 @@
+import { sessionHaveOpen } from "@skidy89/signal-protocol";
 import {
   asBuffer,
   KeyedMutex,
@@ -7,6 +8,27 @@ import {
 import type { DeviceAddress } from "./address";
 
 type RecordType = "session" | "sender-key";
+
+const openByRecord = new WeakMap<ArrayBufferLike, boolean>();
+
+/**
+ * `sessionHaveOpen` deserializes the whole record in Rust, for every device
+ * of every send. A record is never changed in place, so the answer is kept
+ * for the memory it owns; a view into a shared pool is checked each time.
+ */
+export const hasOpenSession = (record: Buffer) => {
+  const owner =
+    record.byteOffset === 0 && record.byteLength === record.buffer.byteLength
+      ? record.buffer
+      : undefined;
+  if (!owner) return sessionHaveOpen(record);
+  let open = openByRecord.get(owner);
+  if (open === undefined) {
+    open = sessionHaveOpen(record);
+    openByRecord.set(owner, open);
+  }
+  return open;
+};
 type Entries = Map<string, Uint8Array | null>;
 
 const toKeyData = (type: RecordType, changes: Entries): SignalKeyData => {

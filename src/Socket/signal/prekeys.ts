@@ -19,6 +19,8 @@ export const INITIAL_PREKEY_COUNT = 812;
 const MAX_PREKEY_ID = 0xffffff;
 const UPLOAD_TIMEOUT_MS = 30_000;
 const MAX_UPLOAD_RETRIES = 3;
+/** up to this many, generating on the thread costs less than an async napi task */
+const SYNC_KEY_PAIRS = 30;
 
 const wrapPreKeyId = (id: number) => ((id - 1) % MAX_PREKEY_ID) + 1;
 
@@ -210,7 +212,11 @@ export class PreKeys {
     const start = this.sock.auth.creds.nextPreKeyId ?? 1;
     const preKeys = new Map<string, KeyPair>();
     let index = 0;
-    for (const keyPair of await Curve.generateKeyPairsAsync(count)) {
+    const keyPairs =
+      count <= SYNC_KEY_PAIRS
+        ? Curve.generateKeyPairs(count)
+        : await Curve.generateKeyPairsAsync(count);
+    for (const keyPair of keyPairs) {
       preKeys.set(String(wrapPreKeyId(start + index)), keyPair);
       index++;
     }
