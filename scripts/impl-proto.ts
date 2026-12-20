@@ -94,6 +94,7 @@ const replaceOrFail = (code: string, from: string | RegExp, to: string) => {
 /**
  * Makes `decode` fast in a compiled program:
  * - it uses our typed reader, which already returns 64-bit integers as `Long`
+ * - `bytes` fields keep the reader's view instead of copying it
  * - ts-proto counts nested messages in a field it adds to the reader, which
  *   hides the reader's shape from the compiler; decoding is synchronous, so a
  *   variable of the module counts just as well
@@ -106,6 +107,7 @@ const optimizeForAot = (code: string) => {
   );
   out = replaceOrFail(out, `${DEPTH_FIELD} ?? 0`, "decodeDepth");
   out = replaceOrFail(out, DEPTH_FIELD, "decodeDepth");
+  out = replaceOrFail(out, "Buffer.from(reader.bytes())", "reader.bytes()");
   out = out.replace(
     /Long\.fromString\((reader\.\w+\(\))\.toString\(\)(?:, true)?\)/g,
     "$1",

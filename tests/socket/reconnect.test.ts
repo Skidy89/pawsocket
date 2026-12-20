@@ -1,10 +1,11 @@
-import { NoiseXxHandshake, type BinaryNode } from "@skidy89/signal-protocol";
+import type { BinaryNode } from "@skidy89/signal-protocol";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { resolveConfig, type SocketConfig } from "../../src/config";
 import { Socket } from "../../src/Socket/socket";
 import { Backoff } from "../../src/Socket/transport";
+import { NoiseHandshake } from "../../src/utils/noise";
 
 const restores: (() => unknown)[] = [];
 afterEach(async () => {
@@ -68,10 +69,10 @@ const setup = (config: SocketConfig) => {
   globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket;
   const spies = [
     spyOn(
-      NoiseXxHandshake.prototype,
+      NoiseHandshake.prototype,
       "readServerHelloAndBuildClientFinish",
     ).mockReturnValue(Buffer.alloc(1)),
-    spyOn(NoiseXxHandshake.prototype, "finishSocket").mockReturnValue({
+    spyOn(NoiseHandshake.prototype, "finishSocket").mockReturnValue({
       send: (node: BinaryNode) => {
         server.sent.push(node);
         return Buffer.alloc(1);
@@ -123,11 +124,14 @@ describe("BetterReconnect", () => {
   test("end() while trying rejects connect()", async () => {
     const { sock, server } = setup({ features: ["BetterReconnect"] });
     server.refusing = Infinity;
-    const connecting = sock.connect();
-    const failed = expect(connecting).rejects.toThrow("Stopped connecting");
+    // expect().rejects on a promise that is still pending blocks bun's event loop
+    const failed = sock.connect().then(
+      () => "connected",
+      (error: Error) => error.message,
+    );
     await until(() => server.attempts > 2);
     await sock.end();
-    await failed;
+    expect(await failed).toBe("Stopped connecting");
     const { attempts } = server;
     await Bun.sleep(20);
     expect(server.attempts).toBe(attempts);

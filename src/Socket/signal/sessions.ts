@@ -1,15 +1,14 @@
 import {
-  parsePrekeyMessage,
   sessionDecryptPrekeyAsync,
   sessionDecryptWhisperBatchAsync,
   sessionEncryptManyAsync,
-  sessionHaveOpen,
   sessionProcessPrekeyBundleAsync,
   type DecryptBatchIn,
   type EncryptItemIn,
   type KeyPairIn,
   type PreKeyBundleIn,
 } from "@skidy89/signal-protocol";
+import { PreKeySignalMessage } from "../../../WAProto";
 import { generateSignalPubKey, type KeyPair } from "../../crypto";
 import { asBuffer, jidDecode, jidEncode, toError } from "../../utils";
 import { QueryError } from "../queries";
@@ -28,7 +27,7 @@ import {
   RetryReason,
   toDecryptError,
 } from "./errors";
-import { SignalRecords, type RecordUpdate } from "./records";
+import { hasOpenSession, SignalRecords, type RecordUpdate } from "./records";
 
 /** `msg` continues a session; `pkmsg` starts one and carries the pre-key it used */
 export type SignalMessageType = "msg" | "pkmsg";
@@ -50,6 +49,7 @@ export interface BatchMessage {
 }
 
 const PREKEY_MESSAGE_TYPE = 3;
+const SIGNAL_VERSION = 3;
 const NOT_ACCEPTABLE = 406;
 /** the store can't list a user's sessions, so these device ids are looked up */
 const MAX_DEVICES = 100;
@@ -63,6 +63,27 @@ interface Decrypted {
   plaintext: Buffer;
   usedPreKeyId: number | undefined;
 }
+
+/**
+ * The pre-key ids of a pkmsg, read here instead of with `parsePrekeyMessage`:
+ * the decrypt call parses the message again anyway, so this saves a napi call
+ * for what a protobuf read gives. Same checks and errors as skid-signal.
+ */
+export const readPreKeyIds = (message: Buffer) => {
+  const version = message[0];
+  if (version === undefined) throw new Error("Message too short");
+  if ((version & 0x0f) > SIGNAL_VERSION || version >> 4 < SIGNAL_VERSION) {
+    throw new Error("Incompatible version number on WhisperMessage");
+  }
+  const { preKeyId, signedPreKeyId, baseKey, identityKey } =
+    PreKeySignalMessage.decode(message.subarray(1));
+  const missing = (what: string) =>
+    new Error(`Malformed PreKeyWhisperMessage: missing ${what}`);
+  if (signedPreKeyId === undefined) throw missing("signedPreKeyId");
+  if (!baseKey) throw missing("baseKey");
+  if (!identityKey) throw missing("identityKey");
+  return { preKeyId, signedPreKeyId };
+};
 
 const signalKeyPairs = new WeakMap<KeyPair, KeyPairIn>();
 
@@ -323,7 +344,7 @@ export class SignalSessions {
     );
     return devices.flatMap(({ jid }, index) => {
       const record = records[index];
-      return record && sessionHaveOpen(record) ? [] : [jid];
+      return record && hasOpenSession(record) ? [] : [jid];
     });
   }
 
@@ -341,7 +362,7 @@ export class SignalSessions {
       record: Buffer | null | undefined,
       { jid, bundle }: { jid: string; bundle: PreKeyBundleIn },
     ): Promise<RecordUpdate<undefined>> => {
-      if (record && sessionHaveOpen(record)) return UNCHANGED;
+      if (record && hasOpenSession(record)) return UNCHANGED;
       try {
         return {
           record: await sessionProcessPrekeyBundleAsync(
@@ -454,7 +475,7 @@ export class SignalSessions {
 
   private parsePreKey(message: Buffer, context: string) {
     try {
-      return parsePrekeyMessage(message);
+      return readPreKeyIds(message);
     } catch (error) {
       throw new DecryptError(
         `${context}: ${toError(error).message}`,

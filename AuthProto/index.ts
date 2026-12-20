@@ -93,7 +93,7 @@ export const KeyPair: MessageFns<KeyPair> = {
               break;
             }
 
-            message.pubKey = Buffer.from(reader.bytes());
+            message.pubKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -101,7 +101,7 @@ export const KeyPair: MessageFns<KeyPair> = {
               break;
             }
 
-            message.privKey = Buffer.from(reader.bytes());
+            message.privKey = reader.bytes();
             continue;
           }
         }
@@ -165,7 +165,7 @@ export const SignedPreKey: MessageFns<SignedPreKey> = {
               break;
             }
 
-            message.signature = Buffer.from(reader.bytes());
+            message.signature = reader.bytes();
             continue;
           }
           case 3: {
@@ -245,7 +245,7 @@ export const SignalIdentity: MessageFns<SignalIdentity> = {
               break;
             }
 
-            message.identifierKey = Buffer.from(reader.bytes());
+            message.identifierKey = reader.bytes();
             continue;
           }
         }
@@ -304,7 +304,7 @@ export const Account: MessageFns<Account> = {
               break;
             }
 
-            message.details = Buffer.from(reader.bytes());
+            message.details = reader.bytes();
             continue;
           }
           case 2: {
@@ -312,7 +312,7 @@ export const Account: MessageFns<Account> = {
               break;
             }
 
-            message.accountSignatureKey = Buffer.from(reader.bytes());
+            message.accountSignatureKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -320,7 +320,7 @@ export const Account: MessageFns<Account> = {
               break;
             }
 
-            message.accountSignature = Buffer.from(reader.bytes());
+            message.accountSignature = reader.bytes();
             continue;
           }
           case 4: {
@@ -328,7 +328,7 @@ export const Account: MessageFns<Account> = {
               break;
             }
 
-            message.deviceSignature = Buffer.from(reader.bytes());
+            message.deviceSignature = reader.bytes();
             continue;
           }
         }
@@ -589,7 +589,7 @@ export const Creds: MessageFns<Creds> = {
               break;
             }
 
-            message.routingInfo = Buffer.from(reader.bytes());
+            message.routingInfo = reader.bytes();
             continue;
           }
           case 12: {
@@ -629,7 +629,7 @@ export const Creds: MessageFns<Creds> = {
               break;
             }
 
-            message.nctSalt = Buffer.from(reader.bytes());
+            message.nctSalt = reader.bytes();
             continue;
           }
         }
