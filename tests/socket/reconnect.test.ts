@@ -1,10 +1,11 @@
-import { NoiseXxHandshake, type BinaryNode } from "@skidy89/signal-protocol";
+import type { BinaryNode } from "@skidy89/signal-protocol";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { resolveConfig, type SocketConfig } from "../../src/config";
 import { Socket } from "../../src/Socket/socket";
 import { Backoff } from "../../src/Socket/transport";
+import { NoiseHandshake } from "../../src/utils/noise";
 
 const restores: (() => unknown)[] = [];
 afterEach(async () => {
@@ -68,10 +69,10 @@ const setup = (config: SocketConfig) => {
   globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket;
   const spies = [
     spyOn(
-      NoiseXxHandshake.prototype,
+      NoiseHandshake.prototype,
       "readServerHelloAndBuildClientFinish",
     ).mockReturnValue(Buffer.alloc(1)),
-    spyOn(NoiseXxHandshake.prototype, "finishSocket").mockReturnValue({
+    spyOn(NoiseHandshake.prototype, "finishSocket").mockReturnValue({
       send: (node: BinaryNode) => {
         server.sent.push(node);
         return Buffer.alloc(1);

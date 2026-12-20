@@ -1,9 +1,5 @@
 import { EventEmitter } from "events";
-import {
-  NoiseXxHandshake,
-  type BinaryNode,
-  type WireSocket,
-} from "@skidy89/signal-protocol";
+import type { BinaryNode } from "@skidy89/signal-protocol";
 import {
   resolveConfig,
   type ResolvedConfig,
@@ -20,11 +16,13 @@ import {
   isPnJid,
   MessageTagGenerator,
   NOISE_WA_HEADER,
+  NoiseHandshake,
   resolveAuthState,
   S_WHATSAPP_NET,
   toError,
   type AuthCreds,
   type AuthState,
+  type NoiseSocket,
   type State,
 } from "../utils";
 import type { proto, WAMessage } from "../defaults";
@@ -135,8 +133,8 @@ export class Socket extends EventEmitter<SocketEvents> {
   private readonly offline: OfflineCatchUp;
 
   private ws: WebSocket | null = null;
-  private noise: NoiseXxHandshake | null = null;
-  private wire: WireSocket | null = null;
+  private noise: NoiseHandshake | null = null;
+  private wire: NoiseSocket | null = null;
   private frames = new FrameReader();
   private _state: State = "idle";
   private readonly keepAlive: KeepAlive;
@@ -682,9 +680,8 @@ export class Socket extends EventEmitter<SocketEvents> {
 
   private buildClientHello(routingInfo?: Uint8Array) {
     const { creds } = this.auth;
-    this.noise = new NoiseXxHandshake(
-      creds.noiseKey.privKey,
-      creds.noiseKey.pubKey,
+    this.noise = new NoiseHandshake(
+      creds.noiseKey,
       buildClientPayload(creds, this.config),
       NOISE_WA_HEADER,
     );
