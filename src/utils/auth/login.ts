@@ -1,6 +1,7 @@
-import type { proto } from "../../../WAProto";
+import type * as proto from "../../../WAProto";
+import type { GroupInfo } from "../../Socket/notifications/types";
 import { Curve, signedKeyPair, type KeyPair } from "../../crypto";
-import crypto from "crypto";
+import { randomBytes } from "node:crypto";
 
 export type State = "idle" | "connecting" | "handshake" | "open" | "closed";
 export type ProtocolAddress = {
@@ -20,13 +21,50 @@ export interface AuthCreds {
   registered?: boolean;
   platform?: string;
   signalIdentities?: SignalIdentity[];
-  account?: proto.ADVSignedDeviceIdentity.$Properties;
+  account?: proto.ADVSignedDeviceIdentity;
   me?: { id: string; name?: string; lid?: string };
   routingInfo?: Buffer;
   dnsDomain?: string;
   lastAccountSyncTimestamp?: number;
   nextPreKeyId?: number;
   firstUnuploadedPreKeyId?: number;
+  /** makes the `<cstoken>` for contacts who gave us no trusted contact token */
+  nctSalt?: Buffer;
+}
+
+export interface DeviceList {
+  devices: string[];
+  ts?: number;
+  expectedTs?: number;
+  checkedAt: number;
+}
+
+export interface SavedRecord<V> {
+  epoch: string;
+  value?: V;
+}
+
+/** how far an app state collection was synced */
+export interface AppStateVersion {
+  version: number;
+  /** base64 */
+  hash: string;
+  /** changes when the collection starts over, so that older entries don't count */
+  generation: string;
+  /** a patch left us with another hash than its sender has; then only patches are checked */
+  isMismatched: boolean;
+}
+
+/** what an index of a collection is set to */
+export interface AppStateEntry {
+  generation: string;
+  /** base64 */
+  valueMac: string;
+  /** hex */
+  keyId: string;
+  /** base64 of a `SyncActionValue` */
+  value: string;
+  actionVersion: number;
 }
 
 export interface SignalKeyTypes {
@@ -34,6 +72,23 @@ export interface SignalKeyTypes {
   session: Uint8Array;
   "sender-key": Uint8Array;
   "lid-mapping": string;
+  /** by group, the devices that were given our sender key */
+  "sender-key-holders": Record<string, boolean>;
+  "device-list": SavedRecord<DeviceList>;
+  "group-info": SavedRecord<GroupInfo>;
+  tctoken: {
+    token: Buffer;
+    /** when the contact issued us this token */
+    timestamp?: string;
+    /** when we last issued them ours */
+    senderTimestamp?: number;
+  };
+  /** an encoded `Message_AppStateSyncKeyData` */
+  "app-state-key": Uint8Array;
+  /** by account, the ids of the keys above, as hex */
+  "app-state-key-ids": string[];
+  "app-state-version": AppStateVersion;
+  "app-state-entry": AppStateEntry;
 }
 
 export type SignalKeyType = keyof SignalKeyTypes;
@@ -46,7 +101,7 @@ export interface SignalKeyStore {
   get<T extends SignalKeyType>(
     type: T,
     ids: string[],
-  ): Promise<Record<string, SignalKeyTypes[T]>>;
+  ): Promise<Map<string, SignalKeyTypes[T]>>;
   set(data: SignalKeyData): Promise<void>;
 }
 
@@ -54,11 +109,70 @@ export interface AuthState {
   creds: AuthCreds;
   keys: SignalKeyStore;
   saveCreds(): Promise<void>;
+  /** frees what is only in memory to be faster */
+  clearCache?(): void;
   close?(): Promise<void>;
 }
 
-const generateRegistrationId = () =>
-  crypto.randomBytes(2).readUInt16BE() & 16383;
+export const applyCreds = (creds: AuthCreds, update: Partial<AuthCreds>) => {
+  for (const key of Object.keys(update) as (keyof AuthCreds)[]) {
+    switch (key) {
+      case "noiseKey":
+        creds.noiseKey = update.noiseKey ?? creds.noiseKey;
+        break;
+      case "signedIdentityKey":
+        creds.signedIdentityKey =
+          update.signedIdentityKey ?? creds.signedIdentityKey;
+        break;
+      case "signedPreKey":
+        creds.signedPreKey = update.signedPreKey ?? creds.signedPreKey;
+        break;
+      case "registrationId":
+        creds.registrationId = update.registrationId ?? creds.registrationId;
+        break;
+      case "advSecretKey":
+        creds.advSecretKey = update.advSecretKey ?? creds.advSecretKey;
+        break;
+      case "registered":
+        creds.registered = update.registered;
+        break;
+      case "platform":
+        creds.platform = update.platform;
+        break;
+      case "signalIdentities":
+        creds.signalIdentities = update.signalIdentities;
+        break;
+      case "account":
+        creds.account = update.account;
+        break;
+      case "me":
+        creds.me = update.me;
+        break;
+      case "routingInfo":
+        creds.routingInfo = update.routingInfo;
+        break;
+      case "dnsDomain":
+        creds.dnsDomain = update.dnsDomain;
+        break;
+      case "lastAccountSyncTimestamp":
+        creds.lastAccountSyncTimestamp = update.lastAccountSyncTimestamp;
+        break;
+      case "nextPreKeyId":
+        creds.nextPreKeyId = update.nextPreKeyId;
+        break;
+      case "firstUnuploadedPreKeyId":
+        creds.firstUnuploadedPreKeyId = update.firstUnuploadedPreKeyId;
+        break;
+      case "nctSalt":
+        creds.nctSalt = update.nctSalt;
+        break;
+      default:
+        key satisfies never;
+    }
+  }
+};
+
+const generateRegistrationId = () => randomBytes(2).readUInt16BE() & 16383;
 
 export const initAuthCreds = (): AuthCreds => {
   const [noiseKey, identityKey] = Curve.generateKeyPairs(2);
@@ -70,6 +184,16 @@ export const initAuthCreds = (): AuthCreds => {
     signedIdentityKey: identityKey,
     signedPreKey: signedKeyPair(identityKey, 1),
     registrationId: generateRegistrationId(),
-    advSecretKey: crypto.randomBytes(32).toString("base64"),
+    advSecretKey: randomBytes(32).toString("base64"),
+    registered: undefined,
+    platform: undefined,
+    signalIdentities: undefined,
+    account: undefined,
+    me: undefined,
+    routingInfo: undefined,
+    dnsDomain: undefined,
+    lastAccountSyncTimestamp: undefined,
+    nextPreKeyId: undefined,
+    firstUnuploadedPreKeyId: undefined,
   };
 };

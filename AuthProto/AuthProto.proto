@@ -50,4 +50,5 @@ message Creds {
     optional uint32 nextPreKeyId = 13;
     optional uint32 firstUnuploadedPreKeyId = 14;
     optional string dnsDomain = 15;
+    optional bytes nctSalt = 16;
 }

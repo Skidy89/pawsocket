@@ -2,10 +2,7 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import type { Socket } from "../../src";
 import { isPairDeviceIq } from "../../src/Socket/login/pair-device";
-import {
-  getChild,
-  getChildren,
-} from "../../src/utils/WABinary";
+import { getChild, getChildren } from "../../src/utils/WABinary";
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
@@ -26,9 +23,12 @@ sock.onNode(isPairDeviceIq, (matched) => {
   same<typeof matched, BinaryNode>(true);
 });
 
-sock.onNode((matched) => matched.tag === "message", (matched) => {
-  same<typeof matched, BinaryNode>(true);
-});
+sock.onNode(
+  (matched) => matched.tag === "message",
+  (matched) => {
+    same<typeof matched, BinaryNode>(true);
+  },
+);
 
 const child: BinaryNode | undefined = getChild(node, "arbitrary-child");
 const children: BinaryNode[] = getChildren(node);

@@ -10,11 +10,14 @@ import {
   type SocketConfig,
 } from "../config";
 import {
+  applyCreds,
   buildClientPayload,
   buildIntroHeader,
   encodeFrame,
   FrameReader,
   getChild,
+  isLidJid,
+  isPnJid,
   MessageTagGenerator,
   NOISE_WA_HEADER,
   resolveAuthState,
@@ -24,23 +27,41 @@ import {
   type AuthState,
   type State,
 } from "../utils";
+import type { proto, WAMessage } from "../defaults";
+import { logUnhandledError, Logger } from "../logger";
+import { AppState, type AppStateUpdate } from "./app-state";
+import { DeviceLists } from "./devices";
+import { Groups } from "./groups";
+import { registerConnectionHandlers, type LoginInfo } from "./handlers";
+import type { GroupHistory, HistorySync } from "./history";
+import { LidLookup, LidMapping, type LidPnUpdate } from "./lid";
 import { Pairing } from "./login";
+import {
+  MediaConn,
+  Messages,
+  OfflineCatchUp,
+  RetryRequests,
+  SendingSocket,
+  type AnyMessageContent,
+  type IncomingMessage,
+  type IncomingReceipt,
+  type MessageOpts,
+  type MessageRef,
+  type SendMessageOpts,
+} from "./messages";
 import {
   NodeRouter,
   type NodeHandler,
   type NodeMatcher,
   type NodeRouteOptions,
 } from "./nodes";
-import { registerConnectionHandlers, type LoginInfo } from "./handlers";
+import { Notifications, type IncomingNotification } from "./notifications";
+import { Presence, type PresenceUpdate } from "./presence";
+import { messageAckKey, PendingQueries } from "./queries";
 import { PreKeys, SenderKeys, SignalSessions } from "./signal";
-import {
-  Messages,
-  type IncomingMessage,
-  type IncomingNotification,
-} from "./messages";
-import { Logger } from "../logger";
+import { TCToken } from "./tctokens/tctoken";
 import { Backoff, KeepAlive, openFastest, withRoutingInfo } from "./transport";
-import { LidMapping } from "./signal";
+import { USync } from "./usync";
 
 export type SocketEvents = {
   state: [state: State];
@@ -50,32 +71,41 @@ export type SocketEvents = {
   qr: [qr: string];
   "creds.update": [update: Partial<AuthCreds>];
   message: [message: IncomingMessage];
+  receipt: [receipt: IncomingReceipt];
   notification: [notification: IncomingNotification];
+  history: [history: HistorySync];
+  "group-history": [history: GroupHistory];
+  "lid-mapping": [updates: LidPnUpdate[]];
+  "app-state": [update: AppStateUpdate];
+  presence: [update: PresenceUpdate];
+  offline: [info: { count: number }];
   close: [info: { code: number; reason: string; willReconnect: boolean }];
   error: [error: Error];
 };
-
-export class QueryError extends Error {
-  constructor(
-    readonly code: number,
-    readonly text: string,
-    readonly node: BinaryNode,
-  ) {
-    super(`Query failed: ${code}${text ? ` ${text}` : ""}`);
-    this.name = "QueryError";
-  }
-}
-
-interface PendingQuery {
-  resolve: (node: BinaryNode) => void;
-  reject: (error: Error) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
 
 /** a connection that lasted this long starts the reconnect delays over */
 const STABLE_AFTER_MS = 10_000;
 /** how long to wait for the server's side of a close before dropping the socket */
 const CLOSE_TIMEOUT_MS = 3_000;
+/** the longest reconnect delay with `BetterReconnect` */
+const BETTER_MAX_DELAY_MS = 60_000;
+/** how long until `CleanSocket` looks again if something was going on */
+const CLEAN_RETRY_MS = 250;
+const CLEAN_REASON = "Clean restart";
+
+interface Opening {
+  promise: Promise<void>;
+  resolve: () => void;
+  reject: (error: Error) => void;
+}
+
+/** a restart of `CleanSocket` */
+interface Cleaning {
+  /** resolves when messages can be sent again, or when it didn't work out */
+  done: Promise<void>;
+  finish: () => void;
+  isClosing: boolean;
+}
 
 export class Socket extends EventEmitter<SocketEvents> {
   readonly config: ResolvedConfig;
@@ -90,6 +120,19 @@ export class Socket extends EventEmitter<SocketEvents> {
   readonly sessions: SignalSessions;
   readonly senderKeys: SenderKeys;
   readonly messages: Messages;
+  readonly mediaConn: MediaConn;
+  readonly sending: SendingSocket;
+  readonly retries: RetryRequests;
+  readonly notifications: Notifications;
+  readonly lidMapping: LidMapping;
+  readonly lidLookup: LidLookup;
+  readonly tcTokens: TCToken;
+  readonly usync: USync;
+  readonly devices: DeviceLists;
+  readonly groups: Groups;
+  readonly appState: AppState;
+  readonly presence: Presence;
+  private readonly offline: OfflineCatchUp;
 
   private ws: WebSocket | null = null;
   private noise: NoiseXxHandshake | null = null;
@@ -97,44 +140,49 @@ export class Socket extends EventEmitter<SocketEvents> {
   private frames = new FrameReader();
   private _state: State = "idle";
   private readonly keepAlive: KeepAlive;
-  private readonly backoff = new Backoff();
+  private readonly backoff: Backoff;
+  /** with `BetterReconnect`, what `connect()` gave, through all its attempts */
+  private opening: Opening | undefined;
+  private cleaning: Cleaning | undefined;
+  private cleanTimer: ReturnType<typeof setTimeout> | undefined;
+  /** calls that send something and aren't done */
+  private sendsRunning = 0;
   private abortOpening: (() => void) | null = null;
   private shouldReconnect = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private stableTimer: ReturnType<typeof setTimeout> | undefined;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
   private _serverTimeOffsetMs = 0;
-  private pendingQueries = new Map<string, PendingQuery>();
-  public lidMapping: LidMapping;
+  private readonly pendingQueries = new PendingQueries();
 
   constructor(config: SocketConfig = {}) {
     super();
     this.config = resolveConfig(config);
+    this.backoff = new Backoff(
+      this.config.features.has("BetterReconnect")
+        ? BETTER_MAX_DELAY_MS
+        : undefined,
+    );
     this.auth = resolveAuthState(this.config);
 
+    this.lidMapping = this.createLidMapping();
+    this.lidLookup = new LidLookup(this);
+    this.tcTokens = new TCToken(this);
+    this.usync = new USync(this);
+    this.devices = new DeviceLists(this);
+    this.groups = new Groups(this);
     this.pairing = new Pairing(this);
     this.prekeys = new PreKeys(this);
     this.sessions = new SignalSessions(this);
     this.senderKeys = new SenderKeys(this);
     this.messages = new Messages(this);
-    this.lidMapping = new LidMapping(this.auth.keys, {
-      onConflict: (pn, source) => {
-        this.logger?.warn(`[LID-MAPPING] Conflict for ${pn} from ${source}`);
-      },
-      onIdentityChange: (pn, oldLid, newLid) => {
-        this.logger?.warn(
-          `[LID-MAPPING] Identity change for ${pn}: ${oldLid} -> ${newLid}`,
-        );
-      },
-      onUpdate: (updates) => {
-        this.logger?.warn(`[LID-MAPPING] Updates: ${JSON.stringify(updates)}`);
-      },
-      OnSuccess: (source, pairs) => {
-        this.logger?.log(
-          `[LID-MAPPING] Successfully learned ${pairs.length} pairs from ${source}`,
-        );
-      },
-    });
+    this.mediaConn = new MediaConn(this);
+    this.sending = new SendingSocket(this);
+    this.retries = new RetryRequests(this);
+    this.notifications = new Notifications(this);
+    this.appState = new AppState(this);
+    this.presence = new Presence(this);
+    this.offline = new OfflineCatchUp(this);
 
     this.keepAlive = new KeepAlive({
       idleMs: this.config.keepAliveMs,
@@ -150,22 +198,20 @@ export class Socket extends EventEmitter<SocketEvents> {
     registerConnectionHandlers(this);
     this.pairing.register();
     this.messages.register();
+    this.notifications.register();
+    this.presence.register();
+    this.offline.register();
   }
 
+  /** adds a handler for incoming nodes; returns a function that removes it */
   onNode(
     matcher: NodeMatcher,
     handler: NodeHandler,
     options?: NodeRouteOptions,
-  ): () => void;
-  onNode(
-    matcher: NodeMatcher,
-    handler: NodeHandler,
-    options?: NodeRouteOptions,
-  ) {
+  ): () => void {
     return this.nodes.on(matcher, handler, options);
   }
 
-  waitForNode(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode>;
   waitForNode(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode> {
     return this.nodes.waitFor(matcher, timeoutMs);
   }
@@ -178,12 +224,37 @@ export class Socket extends EventEmitter<SocketEvents> {
     return this._serverTimeOffsetMs;
   }
 
+  /**
+   * Resolves once connected. With `BetterReconnect` it keeps trying, and only
+   * rejects if that is stopped, as by `close()` or `end()`.
+   */
   connect(): Promise<void> {
     if (this._state !== "idle" && this._state !== "closed") {
       return Promise.reject(new Error(`Cannot connect while "${this._state}"`));
     }
-    clearTimeout(this.reconnectTimer);
-    this.logger = new Logger(this.config.features.has("DebugLogger"));
+    if (!this.config.features.has("BetterReconnect")) return this.openOnce();
+
+    this.shouldReconnect = true;
+    const opening = (this.opening ??= Promise.withResolvers<void>());
+    this.openOnce()
+      .then(() => this.settleOpening())
+      .catch((error: unknown) => {
+        const isOver = this._state === "idle" || this._state === "closed";
+        if (isOver && !this.reconnectTimer) this.settleOpening(toError(error));
+      });
+    return opening.promise;
+  }
+
+  private settleOpening(error?: Error) {
+    const { opening } = this;
+    this.opening = undefined;
+    if (error) opening?.reject(error);
+    else opening?.resolve();
+  }
+
+  private openOnce(): Promise<void> {
+    this.clearReconnect();
+    this.logger = this.createLogger();
     this.frames = new FrameReader();
     this.wire = null;
 
@@ -235,12 +306,13 @@ export class Socket extends EventEmitter<SocketEvents> {
       const urls = this.config.waWebSocketUrls.map((url) =>
         withRoutingInfo(url, routingInfo),
       );
-      this.abortOpening = openFastest(urls, {
+      this.abortOpening = openFastest(urls, this.config.proxy, {
         onOpen: (ws) => {
           this.abortOpening = null;
           this.ws = ws;
           ws.onmessage = (event) => {
-            if (this.ws !== ws) return;
+            // what comes while closing to clean up isn't answered, so it comes again
+            if (this.ws !== ws || this.cleaning?.isClosing) return;
             try {
               this.onData(new Uint8Array(event.data as ArrayBuffer));
             } catch (error) {
@@ -278,7 +350,7 @@ export class Socket extends EventEmitter<SocketEvents> {
     if (!this.wire || !this.ws) throw new Error("Socket is not open");
 
     this.ws.send(this.wire.send(node));
-    this.logger?.log("[SEND]", node);
+    this.logger?.debugLog("[SEND]", node);
   }
 
   /** sends an iq and resolves with the server's `result`, or rejects with a {@link QueryError} */
@@ -288,25 +360,96 @@ export class Socket extends EventEmitter<SocketEvents> {
   ): Promise<BinaryNode> {
     const id =
       node.attrs["id"] || this.messageTagGenerator.generateMessageTag();
-    const stanza: BinaryNode = { ...node, attrs: { ...node.attrs, id } };
+    const stanza: BinaryNode = {
+      tag: node.tag,
+      attrs: { ...node.attrs, id },
+      content: node.content,
+    };
 
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pendingQueries.delete(id);
-        reject(new Error(`Query ${id} timed out after ${timeoutMs}ms`));
-      }, timeoutMs);
-      this.pendingQueries.set(id, { resolve, reject, timer });
-      try {
-        this.sendNode(stanza);
-        this.keepAlive.expectReply();
-      } catch (error) {
-        clearTimeout(timer);
-        this.pendingQueries.delete(id);
-        reject(toError(error));
-      }
-    });
+    return this.sendExpecting(id, stanza, timeoutMs);
   }
 
+  /** both addresses of a user, as far as they are known; `undefined` if `jid` is not a user */
+  async findJid(
+    jid: string,
+  ): Promise<{ jid?: string; lid?: string } | undefined> {
+    if (isLidJid(jid)) {
+      return { jid: await this.lidMapping.getPn(jid), lid: jid };
+    }
+    if (isPnJid(jid)) {
+      return { jid, lid: await this.lidMapping.getLid(jid) };
+    }
+    return undefined;
+  }
+
+  /** sends an edit message */
+  editMessage(jid: string, key: WAMessage["key"], edit: proto.Message) {
+    return this.whileOpen(() => this.sending.buildEdit(jid, key, edit));
+  }
+
+  deleteMessage(jid: string, key: MessageRef | undefined): Promise<WAMessage> {
+    return this.whileOpen(() => this.sending.buildDelete(jid, key));
+  }
+
+  readMessages(keys: readonly MessageRef[]): Promise<void> {
+    return this.whileOpen(() => this.messages.receipts.sendRead(keys));
+  }
+
+  /** the media of a message as a stream, so its size doesn't matter for memory */
+  downloadMedia(message: WAMessage, signal?: AbortSignal) {
+    return this.mediaConn.download(message, signal);
+  }
+
+  sendMessage(
+    jid: string,
+    content: AnyMessageContent,
+    opts?: SendMessageOpts,
+  ): Promise<WAMessage> {
+    return this.whileOpen(() => this.sending.sendContent(jid, content, opts));
+  }
+
+  /** encrypts and sends a message; resolves once the server has taken it */
+  relayMessage(
+    jid: string,
+    message: proto.Message,
+    opts?: MessageOpts,
+  ): Promise<WAMessage> {
+    return this.whileOpen(() => this.sending.send(jid, message, opts));
+  }
+
+  /** sends a `<message>` and resolves with the server's ack, or rejects with a {@link MessageRefusedError} */
+  sendMessageNode(
+    node: BinaryNode,
+    timeoutMs = this.config.queryTimeoutMs,
+  ): Promise<BinaryNode> {
+    const { id } = node.attrs;
+    if (!id) return Promise.reject(new Error("Message without an id"));
+    return this.sendExpecting(messageAckKey(id), node, timeoutMs);
+  }
+
+  /** keeps `CleanSocket` from cutting `task` off, or waits until it is done */
+  async whileOpen<T>(task: () => Promise<T>): Promise<T> {
+    if (this.cleaning) await this.cleaning.done;
+    this.sendsRunning++;
+    try {
+      return await task();
+    } finally {
+      this.sendsRunning--;
+    }
+  }
+
+  private sendExpecting(key: string, node: BinaryNode, timeoutMs: number) {
+    const reply = this.pendingQueries.add(key, timeoutMs);
+    try {
+      this.sendNode(node);
+      this.keepAlive.expectReply();
+    } catch (error) {
+      this.pendingQueries.fail(key, toError(error));
+    }
+    return reply;
+  }
+
+  /** tells the server we got a stanza; with `errorCode`, that we refuse it */
   sendAck(node: BinaryNode, errorCode?: number) {
     const { id, from, participant, recipient, type } = node.attrs;
     if (!id || !from) return;
@@ -325,13 +468,13 @@ export class Socket extends EventEmitter<SocketEvents> {
     try {
       this.sendNode({ tag: "ack", attrs });
     } catch (error) {
-      this.logger?.warn("[ACK] not sent", String(error));
+      this.logger?.warn("[ACK] not sent", toError(error).message);
     }
   }
 
   /** merges `update` into the creds, saves them, and emits `creds.update` */
   async updateCreds(update: Partial<AuthCreds>) {
-    Object.assign(this.auth.creds, update);
+    applyCreds(this.auth.creds, update);
     try {
       await this.auth.saveCreds();
     } catch (error) {
@@ -339,6 +482,7 @@ export class Socket extends EventEmitter<SocketEvents> {
     }
     this.emit("creds.update", update);
   }
+
   updateServerTime({ attrs }: BinaryNode) {
     const serverTime = Number(attrs["t"]);
     if (!Number.isFinite(serverTime) || serverTime <= 0) return;
@@ -367,7 +511,9 @@ export class Socket extends EventEmitter<SocketEvents> {
   reportError(error: unknown) {
     const err = toError(error);
     if (this.listenerCount("error") > 0) this.emit("error", err);
-    else console.error("[pawsocket] unhandled error:", err);
+    else if (this.config.logger && this.logger) {
+      this.logger.error("[ERROR] unhandled", err);
+    } else logUnhandledError(err);
   }
 
   /** closes the connection and leaves it closed */
@@ -376,9 +522,73 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.drop(code, reason);
   }
 
+  async trustCaches() {
+    const { wire } = this;
+    await this.notifications.idle();
+    if (this.wire !== wire) return;
+    this.devices.confirm();
+    this.groups.confirm();
+  }
+
   stopReconnecting() {
     this.shouldReconnect = false;
+    this.clearReconnect();
+    this.settleOpening(new Error("Stopped connecting"));
+    this.finishCleaning();
+  }
+
+  private clearReconnect() {
     clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+  }
+
+  /** nobody paired in time, or it failed; with `BetterReconnect` there are new QRs */
+  abandonPairing(code: number, reason: string) {
+    if (this.config.features.has("BetterReconnect")) this.drop(code, reason);
+    else this.close(code, reason);
+  }
+
+  /** called once logged in */
+  onReady() {
+    this.finishCleaning();
+    if (!this.config.features.has("CleanSocket")) return;
+    clearTimeout(this.cleanTimer);
+    this.cleanTimer = setTimeout(
+      () => this.cleanWhenIdle(),
+      this.config.cleanSocketMs,
+    );
+  }
+
+  private cleanWhenIdle() {
+    const isIdle =
+      !this.sendsRunning &&
+      !this.pendingQueries.size &&
+      this.messages.isIdle &&
+      this.notifications.isIdle &&
+      this.appState.syncer.isIdle &&
+      this.offline.isIdle;
+    if (!isIdle) {
+      this.cleanTimer = setTimeout(() => this.cleanWhenIdle(), CLEAN_RETRY_MS);
+      return;
+    }
+    this.logger?.log("[CLEAN] starting over");
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.cleaning = { done: promise, finish: resolve, isClosing: true };
+    this.drop(1000, CLEAN_REASON);
+  }
+
+  private finishCleaning() {
+    const { cleaning } = this;
+    this.cleaning = undefined;
+    cleaning?.finish();
+  }
+
+  /** frees what can be read again from the store */
+  private releaseCaches() {
+    this.lidMapping.release();
+    this.groups.release();
+    this.devices.release();
+    this.auth.clearCache?.();
   }
 
   async end() {
@@ -390,6 +600,7 @@ export class Socket extends EventEmitter<SocketEvents> {
       this.close();
       await closed;
     }
+    await this.messages.archive.close();
     await this.auth.close?.();
   }
 
@@ -416,26 +627,47 @@ export class Socket extends EventEmitter<SocketEvents> {
     clearTimeout(this.closeTimer);
     this.closeTimer = undefined;
     clearTimeout(this.stableTimer);
+    clearTimeout(this.cleanTimer);
     this.pairing.stop();
     this.keepAlive.stop();
+    this.offline.stop();
+    this.lidLookup.stop();
+    this.appState.syncer.stop();
+    this.devices.disconnect();
+    this.groups.disconnect();
+    this.messages.receipts.forgetPrivacy();
+    this.mediaConn.reset();
     this.ws = null;
     this.noise = null;
     this.wire = null;
-    this.rejectPendingQueries(new Error(`Connection closed (${code})`));
+    this.pendingQueries.failAll(new Error(`Connection closed (${code})`));
 
     const willReconnect = this.config.reconnect && this.shouldReconnect;
+    const isCleaning = willReconnect && this.cleaning?.isClosing;
+    if (isCleaning && this.cleaning) {
+      this.cleaning.isClosing = false;
+      this.releaseCaches();
+    } else {
+      // also if a restart couldn't connect: what waits for it fails as usual
+      this.finishCleaning();
+    }
     this.setState("closed");
-    this.emit("close", { code, reason, willReconnect });
+    try {
+      this.emit("close", { code, reason, willReconnect });
+    } catch (error) {
+      // a listener that fails must not leave us disconnected
+      this.reportError(error);
+    }
     if (willReconnect && this.shouldReconnect && this.state === "closed") {
-      this.scheduleReconnect();
+      this.scheduleReconnect(isCleaning ? 0 : this.backoff.next());
     }
   }
 
-  private scheduleReconnect() {
-    const delay = this.backoff.next();
+  private scheduleReconnect(delay: number) {
     this.logger?.log("[RECONNECT] in", delay, "ms");
-    clearTimeout(this.reconnectTimer);
+    this.clearReconnect();
     this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = undefined;
       this.connect().catch((error) =>
         this.logger?.warn("[RECONNECT]", toError(error).message),
       );
@@ -466,11 +698,12 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.keepAlive.received();
     if (this.wire) {
       for (const node of this.wire.receive(chunk)) {
-        this.logger?.log("[RECV]", node);
+        this.logger?.debugLog("[RECV]", node);
+        this.offline.note(node);
         this.emit("node", node);
-        if (this.settleQuery(node)) continue;
+        if (this.pendingQueries.settle(node)) continue;
         if (!this.nodes.dispatch(node)) {
-          this.logger?.log("[UNHANDLED]", node.tag, node.attrs);
+          this.logger?.debugLog("[UNHANDLED]", node.tag, node.attrs);
         }
       }
       return;
@@ -495,36 +728,44 @@ export class Socket extends EventEmitter<SocketEvents> {
     if (rest.length) this.onData(rest);
   }
 
-  private settleQuery(node: BinaryNode): boolean {
-    if (node.tag !== "iq") return false;
-    const { id, type } = node.attrs;
-    if (!id || (type !== "result" && type !== "error")) return false;
-    const pending = this.pendingQueries.get(id);
-    if (!pending) return false;
-
-    this.pendingQueries.delete(id);
-    clearTimeout(pending.timer);
-    if (type === "result") {
-      pending.resolve(node);
-    } else {
-      const error = getChild(node, "error");
-      pending.reject(
-        new QueryError(
-          Number(error?.attrs["code"] ?? 0),
-          error?.attrs["text"] ?? "",
-          node,
-        ),
-      );
-    }
-    return true;
+  private createLogger() {
+    const { features, logger, logLevel } = this.config;
+    const isDebug = features.has("DebugLogger");
+    if (!isDebug && !logger && !logLevel) return null;
+    return new Logger(logLevel ?? (isDebug ? "debug" : "info"), logger);
   }
 
-  private rejectPendingQueries(error: Error) {
-    for (const { reject, timer } of this.pendingQueries.values()) {
-      clearTimeout(timer);
-      reject(error);
-    }
-    this.pendingQueries.clear();
+  private createLidMapping() {
+    return new LidMapping(this.auth.keys, {
+      onConflict: (pn, source) => {
+        this.logger?.warn("[LID-MAPPING] conflict for", pn, "from", source);
+        this.lidLookup.schedule(pn);
+      },
+      onIdentityChange: (pn, oldLid, newLid) => {
+        this.logger?.warn("[LID-MAPPING]", pn, "moved", oldLid, "->", newLid);
+        this.devices
+          .invalidate([pn, oldLid, newLid])
+          .catch((error) => this.reportError(error));
+        this.sending.keyHolders
+          .replaceFor([pn, oldLid])
+          .catch((error) => this.reportError(error));
+      },
+      onUpdate: (updates) => {
+        // a bit tricky to show the source
+        this.logger?.log(
+          "[LID-MAPPING] learned",
+          updates.length,
+          "pairs from " + updates[0]?.source,
+        );
+        try {
+          this.emit("lid-mapping", updates);
+        } catch (error) {
+          this.reportError(error);
+        }
+      },
+      onError: (source, error) =>
+        this.logger?.warn("[LID-MAPPING] not stored", source, error.message),
+    });
   }
 
   private ping() {

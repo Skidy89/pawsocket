@@ -1,76 +1,80 @@
-import { authproto } from "../../../AuthProto";
+import * as authproto from "../../../AuthProto";
 import type { KeyPair } from "../../crypto";
 import type { AuthCreds, SignalKeyType, SignalKeyTypes } from "./login";
 
-const toKeyPair = ({
-  pubKey,
-  privKey,
-}: authproto.KeyPair.$Properties): KeyPair => ({
-  pubKey: Buffer.from(pubKey),
-  privKey: Buffer.from(privKey),
-});
-
-const optional = <T extends object, K extends keyof T>(
-  message: T,
-  key: K,
-): NonNullable<T[K]> | undefined =>
-  Object.hasOwn(message, key) ? (message[key] ?? undefined) : undefined;
-
-const optionalBytes = <K extends string>(
-  message: { [P in K]?: Uint8Array | null },
-  key: K,
-) => {
-  const bytes = optional(message, key);
-  return bytes ? Buffer.from(bytes) : undefined;
+const required = <T>(value: T | undefined, name: string): T => {
+  if (value === undefined) throw new Error(`Saved session is missing ${name}`);
+  return value;
 };
+
+const toKeyPair = (
+  keyPair: authproto.KeyPair | undefined,
+  name: string,
+): KeyPair => ({
+  pubKey: required(keyPair?.pubKey, `${name}.pubKey`),
+  privKey: required(keyPair?.privKey, `${name}.privKey`),
+});
 
 export const encodeCreds = (creds: AuthCreds): Uint8Array =>
   authproto.Creds.encode({
-    ...creds,
+    noiseKey: creds.noiseKey,
+    signedIdentityKey: creds.signedIdentityKey,
+    signedPreKey: creds.signedPreKey,
+    registrationId: creds.registrationId,
+    advSecretKey: creds.advSecretKey,
+    registered: creds.registered,
+    platform: creds.platform,
     signalIdentities: creds.signalIdentities?.map(
-      ({ identifier, identifierKey }) => ({ ...identifier, identifierKey }),
-    ),
-  }).finish();
-
-export const decodeCreds = (bytes: Uint8Array): AuthCreds => {
-  const saved = authproto.Creds.decode(bytes);
-  const { account, me } = saved;
-  const syncedAt = optional(saved, "lastAccountSyncTimestamp");
-  return {
-    noiseKey: toKeyPair(saved.noiseKey),
-    signedIdentityKey: toKeyPair(saved.signedIdentityKey),
-    signedPreKey: {
-      keyPair: toKeyPair(saved.signedPreKey.keyPair),
-      signature: Buffer.from(saved.signedPreKey.signature),
-      keyId: saved.signedPreKey.keyId,
-    },
-    registrationId: saved.registrationId,
-    advSecretKey: saved.advSecretKey,
-    registered: optional(saved, "registered"),
-    platform: optional(saved, "platform"),
-    signalIdentities: saved.signalIdentities.map(
-      ({ name, deviceId, identifierKey }) => ({
-        identifier: { name, deviceId },
+      ({ identifier, identifierKey }) => ({
+        name: identifier.name,
+        deviceId: identifier.deviceId,
         identifierKey: Buffer.from(identifierKey),
       }),
     ),
-    account: account
-      ? {
-          details: optionalBytes(account, "details"),
-          accountSignatureKey: optionalBytes(account, "accountSignatureKey"),
-          accountSignature: optionalBytes(account, "accountSignature"),
-          deviceSignature: optionalBytes(account, "deviceSignature"),
-        }
-      : undefined,
+    account: creds.account,
+    me: creds.me,
+    routingInfo: creds.routingInfo,
+    dnsDomain: creds.dnsDomain,
+    lastAccountSyncTimestamp: creds.lastAccountSyncTimestamp,
+    nextPreKeyId: creds.nextPreKeyId,
+    firstUnuploadedPreKeyId: creds.firstUnuploadedPreKeyId,
+    nctSalt: creds.nctSalt,
+  } satisfies Record<keyof AuthCreds, unknown>).finish();
+
+export const decodeCreds = (bytes: Uint8Array): AuthCreds => {
+  const saved = authproto.Creds.decode(bytes);
+  const { me, signedPreKey } = saved;
+  return {
+    noiseKey: toKeyPair(saved.noiseKey, "noiseKey"),
+    signedIdentityKey: toKeyPair(saved.signedIdentityKey, "signedIdentityKey"),
+    signedPreKey: {
+      keyPair: toKeyPair(signedPreKey?.keyPair, "signedPreKey"),
+      signature: required(signedPreKey?.signature, "signedPreKey.signature"),
+      keyId: required(signedPreKey?.keyId, "signedPreKey.keyId"),
+    },
+    registrationId: required(saved.registrationId, "registrationId"),
+    advSecretKey: required(saved.advSecretKey, "advSecretKey"),
+    registered: saved.registered,
+    platform: saved.platform,
+    signalIdentities: (saved.signalIdentities ?? []).map(
+      ({ name, deviceId, identifierKey }) => ({
+        identifier: {
+          name: required(name, "signalIdentities.name"),
+          deviceId: required(deviceId, "signalIdentities.deviceId"),
+        },
+        identifierKey: required(identifierKey, "signalIdentities.key"),
+      }),
+    ),
+    account: saved.account,
     me: me
-      ? { id: me.id, name: optional(me, "name"), lid: optional(me, "lid") }
+      ? { id: required(me.id, "me.id"), name: me.name, lid: me.lid }
       : undefined,
-    routingInfo: optionalBytes(saved, "routingInfo"),
-    dnsDomain: optional(saved, "dnsDomain"),
-    lastAccountSyncTimestamp:
-      syncedAt === undefined ? undefined : Number(syncedAt),
-    nextPreKeyId: optional(saved, "nextPreKeyId"),
-    firstUnuploadedPreKeyId: optional(saved, "firstUnuploadedPreKeyId"),
+    routingInfo: saved.routingInfo,
+    dnsDomain: saved.dnsDomain,
+    lastAccountSyncTimestamp: saved.lastAccountSyncTimestamp,
+    nextPreKeyId: saved.nextPreKeyId,
+    firstUnuploadedPreKeyId: saved.firstUnuploadedPreKeyId,
+    nctSalt: saved.nctSalt,
   };
 };
 
@@ -82,7 +86,7 @@ export const keyCodecs: {
 } = {
   "pre-key": {
     encode: (keyPair) => authproto.KeyPair.encode(keyPair).finish(),
-    decode: (bytes) => toKeyPair(authproto.KeyPair.decode(bytes)),
+    decode: (bytes) => toKeyPair(authproto.KeyPair.decode(bytes), "pre-key"),
   },
   session: {
     encode: (record) => record,
@@ -95,6 +99,52 @@ export const keyCodecs: {
   "lid-mapping": {
     encode: (user) => Buffer.from(user),
     decode: (bytes) => Buffer.from(bytes).toString("utf-8"),
+  },
+  "sender-key-holders": {
+    encode: (holders) => Buffer.from(JSON.stringify(holders)),
+    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+  },
+  "device-list": {
+    encode: (record) => Buffer.from(JSON.stringify(record)),
+    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+  },
+  "group-info": {
+    encode: (record) => Buffer.from(JSON.stringify(record)),
+    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+  },
+  tctoken: {
+    encode: (record) =>
+      Buffer.from(
+        JSON.stringify({
+          senderTimestamp: record.senderTimestamp,
+          timestamp: record.timestamp,
+          token: Buffer.from(record.token).toString("base64"),
+        }),
+      ),
+    decode: (bytes) => {
+      const record = JSON.parse(Buffer.from(bytes).toString("utf-8"));
+      return {
+        senderTimestamp: record.senderTimestamp,
+        timestamp: record.timestamp,
+        token: Buffer.from(record.token, "base64"),
+      };
+    },
+  },
+  "app-state-key": {
+    encode: (key) => key,
+    decode: (bytes) => Buffer.from(bytes),
+  },
+  "app-state-key-ids": {
+    encode: (record) => Buffer.from(JSON.stringify(record)),
+    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+  },
+  "app-state-version": {
+    encode: (record) => Buffer.from(JSON.stringify(record)),
+    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+  },
+  "app-state-entry": {
+    encode: (record) => Buffer.from(JSON.stringify(record)),
+    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
   },
 };
 

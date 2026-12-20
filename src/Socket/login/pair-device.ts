@@ -68,13 +68,13 @@ export const rotateQrs = (
     onExhausted: () => void;
   },
 ) => {
-  const queue = [...refs];
+  let index = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
 
   const next = (ms: number) => {
     if (stopped) return;
-    const ref = queue.shift();
+    const ref = refs[index++];
     if (!ref) {
       stopped = true;
       opts.onExhausted();

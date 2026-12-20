@@ -9,19 +9,20 @@ export const buildIntroHeader = (routingInfo?: Uint8Array) => {
   }
   const header = Buffer.alloc(7 + routingInfo.length + NOISE_WA_HEADER.length);
   header.write("ED", 0, "latin1");
-  header[2] = 0;
-  header[3] = 1;
+  header.writeUInt16BE(1, 2);
   header.writeUIntBE(routingInfo.length, 4, 3);
   header.set(routingInfo, 7);
   header.set(NOISE_WA_HEADER, 7 + routingInfo.length);
   return header;
 };
 
-export const encodeFrame = (data: Uint8Array, header?: Uint8Array) => {
+export const encodeFrame = (
+  data: Uint8Array,
+  header: Uint8Array = Buffer.alloc(0),
+) => {
   if (data.length > MAX_FRAME_LENGTH) {
     throw new Error(`Frame too large: ${data.length} bytes`);
   }
-  header ??= Buffer.alloc(0);
   const frame = Buffer.alloc(header.length + 3 + data.length);
   frame.set(header, 0);
   frame.writeUIntBE(data.length, header.length, 3);

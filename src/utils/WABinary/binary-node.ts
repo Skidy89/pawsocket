@@ -2,6 +2,11 @@ import type { BinaryNode } from "@skidy89/signal-protocol";
 
 export const S_WHATSAPP_NET = "s.whatsapp.net";
 
+export const asBuffer = (bytes: Uint8Array): Buffer =>
+  Buffer.isBuffer(bytes)
+    ? bytes
+    : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
 /** a node's children, or only those with the given tag */
 export function getChildren(node: BinaryNode | undefined): BinaryNode[];
 export function getChildren(
@@ -21,14 +26,16 @@ export function getChild(
   node: BinaryNode | undefined,
   tag: string,
 ): BinaryNode | undefined {
-  return getChildren(node).find((child) => child.tag === tag);
+  const content = node?.content;
+  if (!Array.isArray(content)) return undefined;
+  for (const child of content) if (child.tag === tag) return child;
+  return undefined;
 }
 
 export const getContentString = (node: BinaryNode | undefined) => {
   const content = node?.content;
   if (typeof content === "string") return content;
-  if (content instanceof Uint8Array)
-    return Buffer.from(content).toString("utf-8");
+  if (content instanceof Uint8Array) return asBuffer(content).toString("utf-8");
   return undefined;
 };
 
@@ -39,10 +46,9 @@ export const iqResult = (node: BinaryNode): BinaryNode => {
   return { tag: "iq", attrs: { to: S_WHATSAPP_NET, type: "result", id } };
 };
 
-/** a node's content as bytes; undefined when it holds children or nothing */
 export const getBinaryContent = (node: BinaryNode | undefined) => {
   const content = node?.content;
-  if (content instanceof Uint8Array) return Buffer.from(content);
+  if (content instanceof Uint8Array) return asBuffer(content);
   if (typeof content === "string") return Buffer.from(content, "utf-8");
   return undefined;
 };

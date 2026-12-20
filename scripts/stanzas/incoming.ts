@@ -15,7 +15,14 @@ import {
   type LoadModule,
   type Module,
 } from "./module";
-import { asOptional, mergeAll, mergeAny, newShape, type Attr, type Shape } from "./shape";
+import {
+  asOptional,
+  mergeAll,
+  mergeAny,
+  newShape,
+  type Attr,
+  type Shape,
+} from "./shape";
 
 const UTILS = "WASmaxParseUtils";
 const JID = "WASmaxParseJid";
@@ -115,7 +122,8 @@ const findUses = (body: Statement[]) => {
     } else if (statement.type === "ReturnStatement" && statement.argument) {
       const { argument } = statement;
       // a mixin called in the return itself is read with the calls
-      if (isMakeResult(argument) || argument.type === "CallExpression") continue;
+      if (isMakeResult(argument) || argument.type === "CallExpression")
+        continue;
       if (argument.type === "SequenceExpression") {
         const [test, value] = argument.expressions;
         const name = test && isSuccessOf(test);
@@ -130,7 +138,11 @@ const findUses = (body: Statement[]) => {
       ) {
         const name = isSuccessOf(argument.test);
         const { alternate } = argument;
-        if (name && alternate.type === "Identifier" && alternate.name === name) {
+        if (
+          name &&
+          alternate.type === "Identifier" &&
+          alternate.name === name
+        ) {
           uses.set(name, "required");
           continue;
         }
@@ -187,7 +199,8 @@ export class IncomingParser {
       if (statement.type === "VariableDeclaration") {
         for (const { id, init } of statement.declarations) {
           if (!init) continue;
-          if (id.type !== "Identifier") throw new Error(`unexpected ${id.type}`);
+          if (id.type !== "Identifier")
+            throw new Error(`unexpected ${id.type}`);
           if (init.type !== "CallExpression") {
             throw new Error(`unexpected ${init.type} in a variable`);
           }
@@ -215,18 +228,27 @@ export class IncomingParser {
       if (target !== node) continue;
       if (use === "alternative") alternatives.push(shape);
       else
-        merged = mergeAll(merged, use === "optional" ? asOptional(shape) : shape);
+        merged = mergeAll(
+          merged,
+          use === "optional" ? asOptional(shape) : shape,
+        );
     }
     if (alternatives.length) merged = mergeAll(merged, mergeAny(alternatives));
     Object.assign(node, merged);
   }
 
   /** applies one call to the scope's nodes; returns the child it looked up, if any */
-  private readCall(scope: Scope, call: CallExpression, use: Use): Shape | undefined {
+  private readCall(
+    scope: Scope,
+    call: CallExpression,
+    use: Use,
+  ): Shape | undefined {
     const { callee } = call;
     if (callee.type === "Identifier") {
       const fn = this.localFunction(scope, callee);
-      this.addPending(scope, call, use, () => this.parseFunction(scope.module, fn));
+      this.addPending(scope, call, use, () =>
+        this.parseFunction(scope.module, fn),
+      );
       return;
     }
     const moduleName =
@@ -359,7 +381,9 @@ export class IncomingParser {
             ? importedModule(helper.object)
             : undefined;
         const innerName =
-          helper?.type === "MemberExpression" ? propertyName(helper) : undefined;
+          helper?.type === "MemberExpression"
+            ? propertyName(helper)
+            : undefined;
         const read =
           inner && innerName && this.readAttr(inner, innerName, rest);
         if (!read) throw new Error(`unknown helper ${inner}.${innerName}`);
@@ -383,7 +407,12 @@ export class IncomingParser {
     throw new Error("attrStringEnum without an enum");
   }
 
-  private addChild(scope: Scope, parent: Shape, tag: string, optional: boolean) {
+  private addChild(
+    scope: Scope,
+    parent: Shape,
+    tag: string,
+    optional: boolean,
+  ) {
     const child = (parent.children[tag] ??= { optional, shape: newShape(tag) });
     child.optional &&= optional;
     if (!scope.seen.includes(child.shape)) scope.seen.push(child.shape);
@@ -433,7 +462,8 @@ export class IncomingParser {
 
   private nodeOf({ nodes }: Scope, argument: Argument | undefined): Shape {
     const variable =
-      argument?.type === "MemberExpression" && propertyName(argument) === "value"
+      argument?.type === "MemberExpression" &&
+      propertyName(argument) === "value"
         ? argument.object
         : argument;
     const node =

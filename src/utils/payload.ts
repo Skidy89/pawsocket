@@ -1,9 +1,10 @@
-import { createHash } from "crypto";
-import { proto } from "../../WAProto";
-import type { Browser, ResolvedConfig } from "../config";
-import { KEY_BUNDLE_TYPE } from "../crypto";
-import type { AuthCreds } from "./auth";
+import Long from "long";
+
+import { KEY_BUNDLE_TYPE, md5 } from "../crypto";
 import { encodeBigEndian } from "./utils";
+import type { Browser, ResolvedConfig } from "../config";
+import type { AuthCreds } from "./auth";
+import { proto } from "../defaults";
 
 export enum CompanionWebClientType {
   UNKNOWN = 0,
@@ -44,8 +45,8 @@ export const getCompanionWebClientType = ([
   );
 };
 
-const userAgent = (config: ResolvedConfig): proto.ClientPayload.IUserAgent => ({
-  platform: proto.ClientPayload.UserAgent.Platform.WEB,
+const userAgent = (config: ResolvedConfig): proto.ClientPayload_UserAgent => ({
+  platform: proto.ClientPayload_UserAgent_Platform.WEB,
   appVersion: {
     primary: config.version[0],
     secondary: config.version[1],
@@ -56,47 +57,54 @@ const userAgent = (config: ResolvedConfig): proto.ClientPayload.IUserAgent => ({
   osVersion: "0.1",
   device: "Desktop",
   osBuildNumber: "0.1",
-  releaseChannel: proto.ClientPayload.UserAgent.ReleaseChannel.RELEASE,
+  releaseChannel: proto.ClientPayload_UserAgent_ReleaseChannel.RELEASE,
   localeLanguageIso6391: "en",
   localeCountryIso31661Alpha2: "US",
 });
 
-const basePayload = (
-  config: ResolvedConfig,
-): proto.ClientPayload.$Properties => ({
-  connectType: proto.ClientPayload.ConnectType.WIFI_UNKNOWN,
-  connectReason: proto.ClientPayload.ConnectReason.USER_ACTIVATED,
-  userAgent: userAgent(config),
-  webInfo: {
-    webSubPlatform: proto.ClientPayload.WebInfo.WebSubPlatform.WEB_BROWSER,
-  },
+const webInfo = (): proto.ClientPayload_WebInfo => ({
+  webSubPlatform: proto.ClientPayload_WebInfo_WebSubPlatform.WEB_BROWSER,
 });
 
 const platformType = (browser: string) => {
   const key =
-    browser.toUpperCase() as keyof typeof proto.DeviceProps.PlatformType;
+    browser.toUpperCase() as keyof typeof proto.DeviceProps_PlatformType;
   return (
-    proto.DeviceProps.PlatformType[key] ??
-    proto.DeviceProps.PlatformType.DESKTOP
+    proto.DeviceProps_PlatformType[key] ??
+    proto.DeviceProps_PlatformType.DESKTOP
   );
+};
+
+const browserVersion = (
+  version: string,
+): proto.DeviceProps_AppVersion | undefined => {
+  if (!/^\d+(\.\d+)*$/.test(version)) return undefined;
+  const [primary, secondary, tertiary] = version.split(".").map(Number);
+  return { primary, secondary, tertiary };
 };
 
 const registrationPayload = (
   creds: AuthCreds,
   config: ResolvedConfig,
-): proto.ClientPayload.$Properties => {
-  const deviceProps = proto.DeviceProps.encode({
-    os: config.browser[0],
-    platformType: platformType(config.browser[1]),
-    requireFullSync: false,
-  }).finish();
+): proto.ClientPayload => {
+  const deviceProps = Buffer.from(
+    proto.DeviceProps.encode({
+      os: config.browser[0],
+      version: browserVersion(config.browser[2]),
+      platformType: platformType(config.browser[1]),
+      requireFullSync: config.defaultSyncType === "full",
+    }).finish(),
+  );
 
   return {
-    ...basePayload(config),
+    connectType: proto.ClientPayload_ConnectType.WIFI_UNKNOWN,
+    connectReason: proto.ClientPayload_ConnectReason.USER_ACTIVATED,
+    userAgent: userAgent(config),
+    webInfo: webInfo(),
     passive: false,
     pull: false,
     devicePairingData: {
-      buildHash: createHash("md5").update(config.version.join(".")).digest(),
+      buildHash: md5(Buffer.from(config.version.join("."))),
       deviceProps,
       eRegid: encodeBigEndian(creds.registrationId),
       eKeytype: KEY_BUNDLE_TYPE,
@@ -111,17 +119,20 @@ const registrationPayload = (
 const loginPayload = (
   me: NonNullable<AuthCreds["me"]>,
   config: ResolvedConfig,
-): proto.ClientPayload.$Properties => {
+): proto.ClientPayload => {
   const [userPart = ""] = me.id.split("@");
   const [user = "", device = "0"] = userPart.split(":");
   if (!/^\d+$/.test(user)) {
     throw new Error(`Cannot log in: malformed creds.me.id "${me.id}"`);
   }
   return {
-    ...basePayload(config),
+    connectType: proto.ClientPayload_ConnectType.WIFI_UNKNOWN,
+    connectReason: proto.ClientPayload_ConnectReason.USER_ACTIVATED,
+    userAgent: userAgent(config),
+    webInfo: webInfo(),
     passive: true,
     pull: true,
-    username: Number(user),
+    username: Long.fromString(user, true),
     device: Number(device),
     lidDbMigrated: false,
   };

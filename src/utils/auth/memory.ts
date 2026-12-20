@@ -13,10 +13,10 @@ export const makeMemoryAuthState = (): AuthState => {
     keys: {
       async get<T extends SignalKeyType>(type: T, ids: string[]) {
         const bucket = keys.get(type);
-        const out: Record<string, SignalKeyTypes[T]> = {};
+        const out = new Map<string, SignalKeyTypes[T]>();
         for (const id of ids) {
           const value = bucket?.get(id);
-          if (value !== undefined) out[id] = value as SignalKeyTypes[T];
+          if (value !== undefined) out.set(id, value as SignalKeyTypes[T]);
         }
         return out;
       },

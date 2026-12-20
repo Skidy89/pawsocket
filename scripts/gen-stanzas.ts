@@ -88,10 +88,12 @@ const main = ([waDiff, output = OUTPUT]: string[]) => {
 
   const text = emitStanzas({
     version: `${waVersion} (revision ${revision})`,
-    incoming: Object.entries(INCOMING).map(([name, modules]): [string, Shape] => [
-      name,
-      mergeAny([modules].flat().map(incoming)),
-    ]),
+    incoming: Object.entries(INCOMING).map(
+      ([name, modules]): [string, Shape] => [
+        name,
+        mergeAny([modules].flat().map(incoming)),
+      ],
+    ),
     queries: Object.entries(QUERIES).map(
       ([name, [request, reply]]): [string, Shape, Shape] => [
         name,
@@ -99,10 +101,9 @@ const main = ([waDiff, output = OUTPUT]: string[]) => {
         incoming(reply),
       ],
     ),
-    outgoing: Object.entries(OUTGOING).map(([name, module]): [string, Shape] => [
-      name,
-      outgoing(module),
-    ]),
+    outgoing: Object.entries(OUTGOING).map(
+      ([name, module]): [string, Shape] => [name, outgoing(module)],
+    ),
   });
   writeFileSync(output, text);
   console.log(`Generated ${path.relative(process.cwd(), output)}`);

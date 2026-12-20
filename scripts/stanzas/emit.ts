@@ -19,7 +19,10 @@ const emitKey = (key: string) =>
 const emitAttrs = (attrs: Shape["attrs"], indent: string) => {
   const lines = sorted(attrs).map(([name, { optional, values }]) => {
     const type = values
-      ? [...values].sort().map((value) => JSON.stringify(value)).join(" | ")
+      ? [...values]
+          .sort()
+          .map((value) => JSON.stringify(value))
+          .join(" | ")
       : "string";
     return `${indent}  ${emitKey(name)}${optional ? "?" : ""}: ${type};\n`;
   });

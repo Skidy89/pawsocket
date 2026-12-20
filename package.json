@@ -4,25 +4,41 @@
   "type": "module",
   "scripts": {
     "typecheck": "bun check",
+    "lint": "eslint src",
+    "build": "bun scripts/build-aot.ts",
+    "build:bin": "bun compile ./example/_live.ts --outfile ./out/pawsocket --trim --minify --disallow-code-generation-from-strings=strict",
+    "aot:explain": "bun compile ./example/_live.ts --outfile ./out/pawsocket-explain --explain",
     "proto:extract": "bunx proto-extract",
     "proto:gen": "bun scripts/impl-proto.ts",
     "stanzas:gen": "bun scripts/gen-stanzas.ts",
     "example": "bun example/_live.ts sqlite"
   },
   "devDependencies": {
+    "@babel/eslint-parser": "^8.1.8",
+    "@babel/parser": "^8.1.9",
+    "@babel/plugin-syntax-typescript": "^8.1.5",
+    "@eslint/js": "^10.0.1",
     "@types/bun": "latest",
     "@types/qrcode-terminal": "^0.12.2",
     "acorn": "^8.19.2",
-    "protobufjs-cli": "^2.7.1"
+    "eslint": "^10.17.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-promise": "^7.3.0",
+    "eslint-plugin-unicorn": "^81.0.2",
+    "globals": "^17.15.0",
+    "protobufjs": "^8.8.1",
+    "ts-proto": "^2.25.0",
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
     "typescript": "^7"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@napi-rs/image": "^1.16.1",
     "@skidy89/signal-protocol": "0.0.6",
     "long": "^5.3.2",
     "lru-cache": "^11.6.0",
-    "protobufjs": "^8.8.1",
     "qrcode-terminal": "^0.12.0"
   }
 }

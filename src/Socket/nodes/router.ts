@@ -27,7 +27,10 @@ export interface NodeRouteOptions {
 }
 
 interface Route {
-  matches: (node: BinaryNode) => boolean;
+  /** undefined when any tag will do */
+  tags: ReadonlySet<string> | undefined;
+  /** undefined when the tag is all that counts */
+  matches: ((node: BinaryNode) => boolean) | undefined;
   handler: NodeHandler;
   once: boolean;
 }
@@ -48,10 +51,21 @@ export const matchesNode = (node: BinaryNode, filter: NodeFilter): boolean => {
   return true;
 };
 
-const toPredicate = (matcher: NodeMatcher) =>
-  typeof matcher === "function"
-    ? matcher
-    : (node: BinaryNode) => matchesNode(node, matcher);
+/** by tag first: it rules out most handlers without calling anything */
+const tagsOf = (matcher: NodeMatcher) => {
+  if (typeof matcher === "function" || matcher.tag === undefined) {
+    return undefined;
+  }
+  return new Set(typeof matcher.tag === "string" ? [matcher.tag] : matcher.tag);
+};
+
+const toPredicate = (matcher: NodeMatcher) => {
+  if (typeof matcher === "function") return matcher;
+  const { attrs, child } = matcher;
+  // the tag was checked already
+  if (!attrs && child === undefined) return undefined;
+  return (node: BinaryNode) => matchesNode(node, { attrs, child });
+};
 
 /**
  * Sends each incoming node to every handler whose matcher accepts it, in the
@@ -59,7 +73,7 @@ const toPredicate = (matcher: NodeMatcher) =>
  * others: its error goes to `onError`.
  */
 export class NodeRouter {
-  private routes: Route[] = [];
+  private routes: readonly Route[] = [];
 
   constructor(private readonly onError: (error: Error) => void) {}
 
@@ -67,23 +81,18 @@ export class NodeRouter {
   on(
     matcher: NodeMatcher,
     handler: NodeHandler,
-    options?: NodeRouteOptions,
-  ): () => void;
-  on(
-    matcher: NodeMatcher,
-    handler: NodeHandler,
     options: NodeRouteOptions = {},
   ): () => void {
     const route: Route = {
+      tags: tagsOf(matcher),
       matches: toPredicate(matcher),
       handler,
       once: options.once ?? false,
     };
-    this.routes.push(route);
+    this.routes = [...this.routes, route];
     return () => this.remove(route);
   }
 
-  once(matcher: NodeMatcher, handler: NodeHandler): () => void;
   once(matcher: NodeMatcher, handler: NodeHandler): () => void {
     return this.on(matcher, handler, { once: true });
   }
@@ -108,11 +117,11 @@ export class NodeRouter {
   /** runs every matching handler; returns how many matched */
   dispatch(node: BinaryNode): number {
     let matched = 0;
-    // copy: handlers may add or remove routes while running
-    for (const route of [...this.routes]) {
+    for (const route of this.routes) {
+      if (route.tags && !route.tags.has(node.tag)) continue;
       let isMatch: boolean;
       try {
-        isMatch = route.matches(node);
+        isMatch = route.matches?.(node) ?? true;
       } catch (error) {
         this.onError(toError(error));
         continue;
@@ -138,7 +147,6 @@ export class NodeRouter {
   }
 
   private remove(route: Route) {
-    const index = this.routes.indexOf(route);
-    if (index !== -1) this.routes.splice(index, 1);
+    this.routes = this.routes.filter((other) => other !== route);
   }
 }

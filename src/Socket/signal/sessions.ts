@@ -2,114 +2,464 @@ import {
   parsePrekeyMessage,
   sessionDecryptPrekeyAsync,
   sessionDecryptWhisperBatchAsync,
+  sessionEncryptManyAsync,
+  sessionHaveOpen,
+  sessionProcessPrekeyBundleAsync,
+  type DecryptBatchIn,
+  type EncryptItemIn,
   type KeyPairIn,
+  type PreKeyBundleIn,
 } from "@skidy89/signal-protocol";
 import { generateSignalPubKey, type KeyPair } from "../../crypto";
-import { isLidJid, jidDecode, KeyedMutex } from "../../utils";
+import { asBuffer, jidDecode, jidEncode, toError } from "../../utils";
+import { QueryError } from "../queries";
 import type { Socket } from "../socket";
+import {
+  resolveAddress,
+  resolveAddresses,
+  signalAddress,
+  type DeviceAddress,
+} from "./address";
+import { decryptBatch, decryptSingle, type BatchResult } from "./batch";
+import { fetchKeyBundles } from "./bundles";
+import {
+  DecryptError,
+  DeletedDeviceError,
+  RetryReason,
+  toDecryptError,
+} from "./errors";
+import { SignalRecords, type RecordUpdate } from "./records";
 
 /** `msg` continues a session; `pkmsg` starts one and carries the pre-key it used */
-export type SignalMessageType = "msg" | "pkmsg" | "skmsg" | "";
+export type SignalMessageType = "msg" | "pkmsg";
 
-/** the address a device's session is stored under: `user.device`, `user_1.device` for a LID */
-export const signalAddress = (jid: string) => {
-  const decoded = jidDecode(jid);
-  if (!decoded) throw new Error(`Invalid JID "${jid}"`);
-  return `${decoded.user}${isLidJid(jid) ? "_1" : ""}.${decoded.device}`;
+export interface EncryptedMessage {
+  type: SignalMessageType;
+  ciphertext: Buffer;
+}
+
+export interface Plaintext {
+  jid: string;
+  /** already padded */
+  plaintext: Uint8Array;
+}
+
+export interface BatchMessage {
+  jid: string;
+  ciphertext: Uint8Array;
+}
+
+const PREKEY_MESSAGE_TYPE = 3;
+const NOT_ACCEPTABLE = 406;
+/** the store can't list a user's sessions, so these device ids are looked up */
+const MAX_DEVICES = 100;
+
+const UNCHANGED: RecordUpdate<undefined> = {
+  record: undefined,
+  result: undefined,
 };
 
+interface Decrypted {
+  plaintext: Buffer;
+  usedPreKeyId: number | undefined;
+}
+
+const signalKeyPairs = new WeakMap<KeyPair, KeyPairIn>();
+
 /** our key pair with the 0x05-prefixed public key the native Signal code expects */
-const toSignalKeyPair = ({ pubKey, privKey }: KeyPair): KeyPairIn => ({
-  pubKey: Buffer.from(generateSignalPubKey(pubKey)),
-  privKey: Buffer.from(privKey),
-});
+const toSignalKeyPair = (keyPair: KeyPair): KeyPairIn => {
+  const known = signalKeyPairs.get(keyPair);
+  if (known) return known;
+  const converted: KeyPairIn = {
+    pubKey: Buffer.from(generateSignalPubKey(keyPair.pubKey)),
+    privKey: Buffer.from(keyPair.privKey),
+  };
+  signalKeyPairs.set(keyPair, converted);
+  return converted;
+};
+
+/** splits items into groups in which no two have the same record, keeping their order */
+const toRounds = <T extends { address: DeviceAddress }>(
+  items: readonly T[],
+) => {
+  const rounds: T[][] = [];
+  let left = items;
+  while (left.length) {
+    const seen = new Set<string>();
+    const round: T[] = [];
+    const repeated: T[] = [];
+    for (const item of left) {
+      const { current } = item.address;
+      (seen.has(current) ? repeated : round).push(item);
+      seen.add(current);
+    }
+    rounds.push(round);
+    left = repeated;
+  }
+  return rounds;
+};
 
 /**
- * One-to-one Signal sessions, one per device. Records live in the key store
- * under `session`; every change to a device's record goes through a lock for
- * that device, so concurrent messages can't overwrite each other's ratchet.
+ * The server refuses the whole query without saying for which device, so as in
+ * WhatsApp Web it only means they are gone if no primary device was asked for.
  */
-export class SignalSessions {
-  private readonly locks = new KeyedMutex();
+const areDeleted = (error: unknown, jids: readonly string[]) =>
+  error instanceof QueryError &&
+  error.code === NOT_ACCEPTABLE &&
+  jids.every((jid) => !!jidDecode(jid)?.device);
 
-  constructor(private readonly sock: Socket) {}
+export class SignalSessions {
+  private readonly records: SignalRecords;
+
+  constructor(private readonly sock: Socket) {
+    this.records = new SignalRecords(sock.auth.keys, "session");
+  }
+
+  async delete(jids: readonly string[]) {
+    await Promise.all(
+      jids.map(async (jid) =>
+        this.records.delete(await resolveAddress(jid, this.sock.lidMapping)),
+      ),
+    );
+  }
+
+  /** deletes the sessions with every device of a user, under their number and their LID */
+  async deleteUser(jid: string) {
+    const alternate = await this.sock.lidMapping.getAlternate(jid);
+    const byAddress = new Map<string, string>();
+    for (const address of alternate ? [jid, alternate] : [jid]) {
+      const { user, server } = jidDecode(address) ?? {};
+      if (!user || !server) continue;
+      for (let device = 0; device < MAX_DEVICES; device++) {
+        const deviceJid = jidEncode(user, server, device);
+        byAddress.set(signalAddress(deviceJid), deviceJid);
+      }
+    }
+    const stored = await this.sock.auth.keys.get("session", [
+      ...byAddress.keys(),
+    ]);
+    const found: string[] = [];
+    for (const address of stored.keys()) {
+      const deviceJid = byAddress.get(address);
+      if (deviceJid) found.push(deviceJid);
+    }
+    await this.delete(found);
+  }
+
+  /** starts a new session even if one is open, with the given keys or else with those the server has */
+  async renew(jid: string, bundle?: PreKeyBundleIn) {
+    const keys = bundle ?? (await fetchKeyBundles(this.sock, [jid])).get(jid);
+    if (!keys) throw new Error(`No keys for ${jid}`);
+    if (keys instanceof Error) throw keys;
+    await this.replace(jid, keys);
+  }
+
+  /** starts the sessions that are missing; resolves with the devices that couldn't get one */
+  async ensure(jids: readonly string[]): Promise<Map<string, Error>> {
+    const failed = new Map<string, Error>();
+    const missing = await this.withoutSession(jids);
+    if (!missing.length) return failed;
+    let bundles: Map<string, PreKeyBundleIn | Error>;
+    try {
+      bundles = await fetchKeyBundles(this.sock, missing);
+    } catch (error) {
+      if (!areDeleted(error, missing)) throw error;
+      for (const jid of missing) failed.set(jid, new DeletedDeviceError(jid));
+      return failed;
+    }
+    const usable: { jid: string; bundle: PreKeyBundleIn }[] = [];
+    for (const [jid, bundle] of bundles) {
+      if (bundle instanceof Error) failed.set(jid, bundle);
+      else usable.push({ jid, bundle });
+    }
+    try {
+      for (const [jid, error] of await this.startMissing(usable)) {
+        failed.set(jid, error);
+      }
+    } catch (error) {
+      for (const { jid } of usable) failed.set(jid, toError(error));
+    }
+    return failed;
+  }
+
+  async encrypt(jid: string, plaintext: Uint8Array): Promise<EncryptedMessage> {
+    const [encrypted] = await this.encryptMany([{ jid, plaintext }]);
+    if (!encrypted || encrypted instanceof Error) {
+      throw encrypted ?? new Error(`Cannot encrypt for ${jid}: no result`);
+    }
+    return encrypted;
+  }
+
+  /**
+   * Encrypts for many devices, with one native call and one write for all.
+   * Results are in the order of `items`: an `Error` for a device that failed,
+   * which doesn't stop the others. Rejects when the sessions can't be saved.
+   */
+  async encryptMany(
+    items: readonly Plaintext[],
+  ): Promise<(EncryptedMessage | Error)[]> {
+    const addresses = await resolveAddresses(
+      items.map(({ jid }) => jid),
+      this.sock.lidMapping,
+    );
+    const results = new Map<number, EncryptedMessage | Error>();
+    const entries: {
+      address: DeviceAddress;
+      item: Plaintext;
+      index: number;
+    }[] = [];
+    for (const [index, item] of items.entries()) {
+      const address = addresses[index];
+      if (address) entries.push({ address, item, index });
+    }
+    for (const round of toRounds(entries)) {
+      // a second message for the same session needs the record the first one left
+      // eslint-disable-next-line no-await-in-loop
+      const encrypted = await this.records.updateMany(
+        round.map(({ address }) => address),
+        (records) =>
+          this.encryptNative(
+            round.map(({ item }) => item),
+            records,
+          ),
+      );
+      for (const [position, { index }] of round.entries()) {
+        const result = encrypted[position];
+        if (result) results.set(index, result);
+      }
+    }
+    return items.map(
+      (_, index) => results.get(index) ?? new Error("No result"),
+    );
+  }
+
+  private async encryptNative(
+    items: readonly Plaintext[],
+    records: readonly (Buffer | null)[],
+  ): Promise<RecordUpdate<EncryptedMessage | Error>[]> {
+    const { signedIdentityKey, registrationId } = this.sock.auth.creds;
+    const inputs: EncryptItemIn[] = [];
+    for (const [index, { plaintext }] of items.entries()) {
+      const record = records[index];
+      if (record) inputs.push({ record, plaintext: asBuffer(plaintext) });
+    }
+    const outputs = inputs.length
+      ? await sessionEncryptManyAsync(
+          inputs,
+          toSignalKeyPair(signedIdentityKey).pubKey,
+          registrationId,
+        )
+      : [];
+    let next = 0;
+    return items.map(({ jid }, index) => {
+      const output = records[index] ? outputs[next++] : undefined;
+      if (!output?.body || !output.newRecord) {
+        const reason = records[index]
+          ? (output?.error ?? "no result")
+          : "no session";
+        return {
+          record: undefined,
+          result: new Error(`Cannot encrypt for ${jid}: ${reason}`),
+        };
+      }
+      return {
+        record: output.newRecord,
+        result: {
+          type: output.msgType === PREKEY_MESSAGE_TYPE ? "pkmsg" : "msg",
+          ciphertext: output.body,
+        },
+      };
+    });
+  }
+
+  decryptBatch(messages: readonly BatchMessage[]): Promise<BatchResult[]> {
+    return decryptBatch(
+      this.records,
+      this.decryptNative,
+      messages.map(({ jid, ciphertext }) => ({
+        jid,
+        ciphertext,
+        context: `msg from ${jid}`,
+      })),
+      ({ jid }) => resolveAddress(jid, this.sock.lidMapping),
+    );
+  }
+
+  async decrypt(jid: string, type: SignalMessageType, ciphertext: Uint8Array) {
+    const context = `${type} from ${jid}`;
+    const message = asBuffer(ciphertext);
+    const { plaintext, usedPreKeyId } = await this.records.update(
+      await resolveAddress(jid, this.sock.lidMapping),
+      (record) =>
+        type === "msg"
+          ? this.decryptWhisper(record, message, context)
+          : this.decryptPreKey(record, message, context),
+    );
+    if (usedPreKeyId !== undefined) {
+      await this.sock.prekeys.consume(usedPreKeyId);
+    }
+    return plaintext;
+  }
 
   private get ourIdentity() {
     return toSignalKeyPair(this.sock.auth.creds.signedIdentityKey);
   }
 
-  private async loadRecord(address: string) {
-    const record = (await this.sock.auth.keys.get("session", [address]))[
-      address
-    ];
-    return record ? Buffer.from(record) : null;
+  private async withoutSession(jids: readonly string[]) {
+    const byAddress = new Map<
+      string,
+      { jid: string; address: DeviceAddress }
+    >();
+    const addresses = await resolveAddresses(jids, this.sock.lidMapping);
+    for (const [index, address] of addresses.entries()) {
+      const jid = jids[index];
+      if (jid !== undefined && !byAddress.has(address.current)) {
+        byAddress.set(address.current, { jid, address });
+      }
+    }
+    const devices = [...byAddress.values()];
+    const records = await this.records.getMany(
+      devices.map(({ address }) => address),
+    );
+    return devices.flatMap(({ jid }, index) => {
+      const record = records[index];
+      return record && sessionHaveOpen(record) ? [] : [jid];
+    });
   }
 
-  private saveRecord(address: string, record: Uint8Array) {
-    return this.sock.auth.keys.set({ session: { [address]: record } });
+  /** starts a session with each device that has none by now; resolves with those that failed */
+  private async startMissing(
+    items: readonly { jid: string; bundle: PreKeyBundleIn }[],
+  ): Promise<Map<string, Error>> {
+    const failed = new Map<string, Error>();
+    if (!items.length) return failed;
+    const addresses = await resolveAddresses(
+      items.map(({ jid }) => jid),
+      this.sock.lidMapping,
+    );
+    const start = async (
+      record: Buffer | null | undefined,
+      { jid, bundle }: { jid: string; bundle: PreKeyBundleIn },
+    ): Promise<RecordUpdate<undefined>> => {
+      if (record && sessionHaveOpen(record)) return UNCHANGED;
+      try {
+        return {
+          record: await sessionProcessPrekeyBundleAsync(
+            record,
+            this.ourIdentity,
+            bundle,
+          ),
+          result: undefined,
+        };
+      } catch (error) {
+        failed.set(jid, toError(error));
+        return UNCHANGED;
+      }
+    };
+    const entries: {
+      address: DeviceAddress;
+      item: { jid: string; bundle: PreKeyBundleIn };
+    }[] = [];
+    for (const [index, item] of items.entries()) {
+      const address = addresses[index];
+      if (address) entries.push({ address, item });
+    }
+    for (const round of toRounds(entries)) {
+      // eslint-disable-next-line no-await-in-loop
+      await this.records.updateMany(
+        round.map(({ address }) => address),
+        (records) =>
+          Promise.all(
+            round.map(({ item }, index) => start(records[index], item)),
+          ),
+      );
+    }
+    return failed;
   }
 
-  async delete(jids: readonly string[]) {
-    const addresses = [...new Set(jids.map(signalAddress))];
-    await Promise.all(
-      addresses.map((address) =>
-        this.locks.run(address, () =>
-          this.sock.auth.keys.set({ session: { [address]: null } }),
+  /** starts a session in place of the one there may be */
+  private async replace(jid: string, bundle: PreKeyBundleIn) {
+    await this.records.update(
+      await resolveAddress(jid, this.sock.lidMapping),
+      async (record) => ({
+        record: await sessionProcessPrekeyBundleAsync(
+          record,
+          this.ourIdentity,
+          bundle,
         ),
-      ),
+        result: undefined,
+      }),
     );
   }
 
-  /** decrypts one message from a device; a `pkmsg` also consumes the pre-key it names */
-  async decrypt(jid: string, type: SignalMessageType, ciphertext: Uint8Array) {
-    const address = signalAddress(jid);
-    const message = Buffer.from(ciphertext);
-    return this.locks.run(address, async () => {
-      const record = await this.loadRecord(address);
+  private readonly decryptNative = (sessions: DecryptBatchIn[]) =>
+    sessionDecryptWhisperBatchAsync(sessions, this.ourIdentity.pubKey);
 
-      if (type === "msg") {
-        if (!record) throw new Error(`No Signal session with ${jid}`);
-        const [batch] = await sessionDecryptWhisperBatchAsync(
-          [{ record, msgs: [message] }],
-          this.ourIdentity.pubKey,
-        );
-        const result = batch?.results[0];
-        if (!result?.plaintext || !batch?.newRecord) {
-          throw new Error(
-            `Decrypting msg from ${jid} failed: ${result?.error}`,
-          );
-        }
-        await this.saveRecord(address, batch.newRecord);
-        return result.plaintext;
-      }
+  private async decryptWhisper(
+    record: Buffer | null,
+    ciphertext: Buffer,
+    context: string,
+  ): Promise<RecordUpdate<Decrypted>> {
+    const { record: newRecord, result } = await decryptSingle(
+      this.decryptNative,
+      record,
+      { context, ciphertext },
+    );
+    return {
+      record: newRecord,
+      result: { plaintext: result, usedPreKeyId: undefined },
+    };
+  }
 
-      const { creds } = this.sock.auth;
-      const { preKeyId, signedPreKeyId } = parsePrekeyMessage(message);
-      if (signedPreKeyId !== creds.signedPreKey.keyId) {
-        throw new Error(
-          `pkmsg from ${jid} names unknown signed pre-key ${signedPreKeyId}`,
-        );
-      }
-      const preKey =
-        preKeyId === undefined
-          ? undefined
-          : await this.sock.prekeys.get(preKeyId);
-
-      if (preKeyId !== undefined && !preKey && !record) {
-        throw new Error(`pkmsg from ${jid} names missing pre-key ${preKeyId}`);
-      }
-      const result = await sessionDecryptPrekeyAsync(
-        record,
-        this.ourIdentity,
-        toSignalKeyPair(creds.signedPreKey.keyPair),
-        preKey ? toSignalKeyPair(preKey) : null,
-        message,
+  private async decryptPreKey(
+    record: Buffer | null,
+    message: Buffer,
+    context: string,
+  ): Promise<RecordUpdate<Decrypted>> {
+    const { signedPreKey } = this.sock.auth.creds;
+    const { preKeyId, signedPreKeyId } = this.parsePreKey(message, context);
+    if (signedPreKeyId !== signedPreKey.keyId) {
+      throw new DecryptError(
+        `${context}: unknown signed pre-key ${signedPreKeyId}`,
+        RetryReason.InvalidKeyId,
       );
-      await this.saveRecord(address, result.newRecord);
-      if (result.usedPreKeyId !== undefined) {
-        await this.sock.prekeys.consume(result.usedPreKeyId);
-      }
-      return result.plaintext;
+    }
+    const preKey =
+      preKeyId === undefined
+        ? undefined
+        : await this.sock.prekeys.get(preKeyId);
+    if (preKeyId !== undefined && !preKey && !record) {
+      throw new DecryptError(
+        `${context}: missing pre-key ${preKeyId}`,
+        RetryReason.InvalidKeyId,
+      );
+    }
+    const decrypted = await sessionDecryptPrekeyAsync(
+      record,
+      this.ourIdentity,
+      toSignalKeyPair(signedPreKey.keyPair),
+      preKey ? toSignalKeyPair(preKey) : null,
+      message,
+    ).catch((error) => {
+      throw toDecryptError(toError(error).message, context);
     });
+    return {
+      record: decrypted.newRecord,
+      result: {
+        plaintext: decrypted.plaintext,
+        usedPreKeyId: decrypted.usedPreKeyId,
+      },
+    };
+  }
+
+  private parsePreKey(message: Buffer, context: string) {
+    try {
+      return parsePrekeyMessage(message);
+    } catch (error) {
+      throw new DecryptError(
+        `${context}: ${toError(error).message}`,
+        RetryReason.InvalidMessage,
+      );
+    }
   }
 }

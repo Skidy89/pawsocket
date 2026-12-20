@@ -1,11 +1,11 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
-import { proto } from "../../../WAProto";
 import { Curve, hmacSign } from "../../crypto";
 import {
   createSignalIdentity,
   encodeSignedDeviceIdentity,
 } from "../../crypto/signal-utils";
 import {
+  proto,
   WA_ADV_ACCOUNT_SIG_PREFIX,
   WA_ADV_DEVICE_SIG_PREFIX,
   WA_ADV_HOSTED_ACCOUNT_SIG_PREFIX,

@@ -1,16 +1,16 @@
+import { CryptoHasher } from "bun";
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
-  createHmac,
   hkdfSync,
   pbkdf2Sync,
   randomBytes,
-} from "crypto";
+} from "node:crypto";
 import {
   calculateAgreement,
   generateKeyPair,
   generateKeyPairs,
+  generateKeyPairsAsync,
   signMessage,
   verifySignature,
   type KeyPairIn,
@@ -29,29 +29,19 @@ const isValidSignalPubKey = (pubKey: Uint8Array | undefined | null) =>
   (pubKey.length === 32 ||
     (pubKey.length === 33 && pubKey[0] === KEY_BUNDLE_TYPE[0]));
 
+const withoutPrefix = ({ pubKey, privKey }: KeyPairIn): KeyPair => {
+  if (pubKey.length !== 33) {
+    throw new Error(`Invalid pubKey length: ${pubKey.length}`);
+  }
+  return { privKey, pubKey: pubKey.subarray(1) };
+};
+
 export const Curve = {
-  generateKeyPair: (): KeyPair => {
-    const { pubKey, privKey } = generateKeyPair();
-    if (pubKey.length !== 33) {
-      throw new Error(`Invalid pubKey length: ${pubKey.length}`);
-    }
-    return {
-      privKey: privKey,
-      pubKey: pubKey.subarray(1),
-    };
-  },
-  generateKeyPairs: (count: number): KeyPair[] => {
-    const keyPairs = generateKeyPairs(count);
-    return keyPairs.map(({ pubKey, privKey }) => {
-      if (pubKey.length !== 33) {
-        throw new Error(`Invalid pubKey length: ${pubKey.length}`);
-      }
-      return {
-        privKey: privKey,
-        pubKey: pubKey.subarray(1),
-      };
-    });
-  },
+  generateKeyPair: (): KeyPair => withoutPrefix(generateKeyPair()),
+  generateKeyPairs: (count: number): KeyPair[] =>
+    generateKeyPairs(count).map(withoutPrefix),
+  generateKeyPairsAsync: async (count: number): Promise<KeyPair[]> =>
+    (await generateKeyPairsAsync(count)).map(withoutPrefix),
   sharedKey: (privateKey: Uint8Array, publicKey: Uint8Array) => {
     const shared = calculateAgreement(
       publicKey as Buffer,
@@ -209,15 +199,15 @@ export function hmacSign(
   key: Buffer | Uint8Array,
   variant: "sha256" | "sha512" = "sha256",
 ) {
-  return createHmac(variant, key).update(buffer).digest();
+  return new CryptoHasher(variant, key).update(buffer).digest();
 }
 
 export function sha256(buffer: Buffer) {
-  return createHash("sha256").update(buffer).digest();
+  return new CryptoHasher("sha256").update(buffer).digest();
 }
 
 export function md5(buffer: Buffer) {
-  return createHash("md5").update(buffer).digest();
+  return new CryptoHasher("md5").update(buffer).digest();
 }
 
 // HKDF key expansion

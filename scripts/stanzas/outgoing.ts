@@ -16,8 +16,7 @@ import {
   type Attr,
   type Shape,
 } from "./shape";
-
-const SERVER = "s.whatsapp.net";
+import { S_WHATSAPP_NET } from "../../src";
 
 /** what an expression stands for; undefined for data the caller passes in */
 type Value =
@@ -70,7 +69,8 @@ export class OutgoingParser {
       for (const statement of fn.body.body) {
         if (statement.type === "VariableDeclaration") {
           for (const { id, init } of statement.declarations) {
-            if (id.type !== "Identifier") throw new Error(`unexpected ${id.type}`);
+            if (id.type !== "Identifier")
+              throw new Error(`unexpected ${id.type}`);
             if (init) scope.variables.set(id.name, this.evaluate(scope, init));
           }
         } else if (
@@ -120,7 +120,10 @@ export class OutgoingParser {
         if (callee.type === "Identifier") {
           return node(this.callLocal(scope, callee, args));
         }
-        if (callee.type === "MemberExpression" && callee.object.type !== "Super") {
+        if (
+          callee.type === "MemberExpression" &&
+          callee.object.type !== "Super"
+        ) {
           const target = this.evaluate(scope, callee.object);
           const name = propertyName(callee);
           if (target?.kind === "module" && name) {
@@ -261,7 +264,7 @@ export class OutgoingParser {
       importedModule(value.object) === "WAWap" &&
       propertyName(value) === "S_WHATSAPP_NET"
     ) {
-      return { optional: false, values: [SERVER] };
+      return { optional: false, values: [S_WHATSAPP_NET] };
     }
     if (
       value.type === "CallExpression" &&

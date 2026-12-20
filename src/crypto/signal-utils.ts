@@ -1,6 +1,6 @@
 import { generateSignalPubKey } from "./curve";
-import { proto } from "../../WAProto";
 import type { SignalIdentity } from "../utils";
+import { proto } from "../defaults";
 
 export const createSignalIdentity = (
   wid: string,
@@ -12,13 +12,17 @@ export const createSignalIdentity = (
   };
 };
 export const encodeSignedDeviceIdentity = (
-  account: proto.ADVSignedDeviceIdentity.$Properties,
+  account: proto.ADVSignedDeviceIdentity,
   includeSignatureKey: boolean,
 ) => {
-  account = { ...account };
-  if (!includeSignatureKey || !account.accountSignatureKey?.length) {
-    account.accountSignatureKey = null;
-  }
-
-  return proto.ADVSignedDeviceIdentity.encode(account).finish();
+  const { accountSignatureKey } = account;
+  return proto.ADVSignedDeviceIdentity.encode({
+    details: account.details,
+    accountSignatureKey:
+      includeSignatureKey && accountSignatureKey?.length
+        ? accountSignatureKey
+        : undefined,
+    accountSignature: account.accountSignature,
+    deviceSignature: account.deviceSignature,
+  }).finish();
 };

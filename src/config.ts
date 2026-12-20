@@ -1,4 +1,8 @@
+import path from "node:path";
+import type { Message_HistorySyncType } from "../WAProto";
+import { LOG_LEVELS, type LogLevel, type LogSink } from "./logger";
 import type { AuthState } from "./utils/auth";
+import type { MessageStore } from "./utils/messages";
 import { WALatestVersion } from "./WAVersion";
 
 /**
@@ -7,8 +11,32 @@ import { WALatestVersion } from "./WAVersion";
  * - `CachedKeys`: keeps recently used signal keys in memory (LRU) in front of
  *   the auth store, so hot keys don't hit disk on every read.
  * - `DebugLogger`: logs debug information to the console.
+ * - `OptimalCache`: remembers each user's devices until the server says they
+ *   changed, instead of asking for them with every message.
+ * - `saveMessages`: keeps messages in a store.
+ * - `BatchedWrites`: stores keys and messages that come at the same time in
+ *   one write. Each still waits until it is stored. Best with a store on disk
+ *   or over the network.
+ * - `EagerOffline`: asks for the next batch of messages we missed as soon as
+ *   the last one is complete, instead of waiting for half a second of silence.
+ * - `BetterReconnect`: no need to call `connect()` again, only to listen to
+ *   events. On top of `reconnect`, it keeps trying when the first connection
+ *   fails, gets new QRs when they run out, and never waits over a minute. It
+ *   stops when the server refuses us, e.g. once logged out: `close` then has
+ *   `willReconnect: false`.
+ * - `CleanSocket`: every `cleanSocketMs`, at a moment with nothing going on,
+ *   empties the caches in memory and connects again. Messages sent meanwhile
+ *   wait for it.
  */
-export type Feature = "CachedKeys" | "DebugLogger" | "OptimalCache";
+export type Feature =
+  | "BatchedWrites"
+  | "BetterReconnect"
+  | "CachedKeys"
+  | "CleanSocket"
+  | "DebugLogger"
+  | "EagerOffline"
+  | "OptimalCache"
+  | "saveMessages";
 
 /** Where the credentials and signal keys are kept. */
 export type AuthType = "memory" | "sqlite";
@@ -19,7 +47,26 @@ export type Browser = [os: string, browser: string, version: string];
 /** WhatsApp Web version `[primary, secondary, tertiary]`. */
 export type WAVersion = [number, number, number];
 
+export interface HistoryChunk {
+  syncType: Message_HistorySyncType | undefined;
+  chunkOrder: number | undefined;
+  progress: number | undefined;
+}
+
+export type ShouldSyncHistory = (chunk: HistoryChunk) => boolean;
+
+export type ShouldIgnoreJid = (
+  jid: string,
+  alternate: string | undefined,
+) => boolean;
+
 export interface SocketConfig {
+  /**
+   * Names this session, so that several can run side by side. It becomes part
+   * of the file names: with `"shop"`, `./pawsocket.db` is `./pawsocket.shop.db`.
+   * Letters, digits, `_` and `-`.
+   */
+  id?: string;
   /**
    * Where to keep the session.
    * - `"memory"` (default): lost when the process exits.
@@ -30,6 +77,9 @@ export interface SocketConfig {
   authPath?: string;
   /** Bring your own store. When given, `authType` and `authPath` are ignored. */
   auth?: AuthState;
+  messagesPath?: string;
+  messageStore?: MessageStore;
+  maxMemoryMessages?: number;
   /** Optional features, e.g. `["CachedKeys"]`. */
   features?: Feature[];
   /** Most keys the `CachedKeys` feature holds before evicting the oldest. Default 1000. */
@@ -58,14 +108,27 @@ export interface SocketConfig {
    * `close()`, `end()`, or when the server logs us out. Default true.
    */
   reconnect?: boolean;
+  /** How often the `CleanSocket` feature starts over. Default 30 minutes. */
+  cleanSocketMs?: number;
   /** How long `query()` waits for the server's reply. Default 60000. */
   queryTimeoutMs?: number;
+  /** what type of sync to use. default is "partial". */
+  defaultSyncType?: "full" | "partial";
+  proxy?: string;
+  logger?: LogSink;
+  logLevel?: LogLevel;
+  shouldSyncHistory?: ShouldSyncHistory;
+  shouldIgnoreJid?: ShouldIgnoreJid;
 }
 
 export interface ResolvedConfig {
+  id?: string;
   authType: AuthType;
   authPath: string;
   auth?: AuthState;
+  messagesPath: string;
+  messageStore?: MessageStore;
+  maxMemoryMessages: number;
   features: ReadonlySet<Feature>;
   keyCacheSize: number;
   browser: Browser;
@@ -77,12 +140,21 @@ export interface ResolvedConfig {
   keepAliveMs: number;
   deadSocketMs: number;
   reconnect: boolean;
+  cleanSocketMs: number;
   queryTimeoutMs: number;
+  defaultSyncType: "full" | "partial";
+  proxy?: string;
+  logger?: LogSink;
+  logLevel?: LogLevel;
+  shouldSyncHistory?: ShouldSyncHistory;
+  shouldIgnoreJid?: ShouldIgnoreJid;
 }
 
 export const DEFAULT_CONFIG = {
   authType: "memory",
   authPath: "./pawsocket.db",
+  messagesPath: "./pawsocket-messages.db",
+  maxMemoryMessages: 10_000,
   features: [] as Feature[],
   keyCacheSize: 1000,
   browser: ["Mac OS", "Chrome", "14.4.1"],
@@ -97,11 +169,81 @@ export const DEFAULT_CONFIG = {
   keepAliveMs: 15_000,
   deadSocketMs: 20_000,
   reconnect: true,
+  cleanSocketMs: 30 * 60_000,
   queryTimeoutMs: 60_000,
+  defaultSyncType: "partial",
 } satisfies Omit<ResolvedConfig, "features" | "auth"> & { features: Feature[] };
 
 const AUTH_TYPES: readonly AuthType[] = ["memory", "sqlite"];
-const FEATURES: readonly Feature[] = ["CachedKeys", "DebugLogger"];
+const FEATURES: readonly Feature[] = [
+  "CachedKeys",
+  "DebugLogger",
+  "saveMessages",
+  "OptimalCache",
+  "BatchedWrites",
+  "EagerOffline",
+  "BetterReconnect",
+  "CleanSocket",
+];
+
+const MAX_TIMER_MS = 2 ** 30;
+
+const timerMs = (name: string, value: number) => {
+  if (!(value > 0 && value <= MAX_TIMER_MS)) {
+    throw new Error(
+      `Invalid ${name}: ${value}. Use a number of ms from 1 to ${MAX_TIMER_MS}`,
+    );
+  }
+  return value;
+};
+
+const atLeast = (name: string, value: number, min: number) => {
+  if (!(Number.isInteger(value) && value >= min)) {
+    throw new Error(`Invalid ${name}: ${value}. Use an integer from ${min} up`);
+  }
+  return value;
+};
+
+const sessionId = (id: string | undefined) => {
+  if (id !== undefined && !/^[\w-]{1,64}$/.test(id)) {
+    throw new Error(
+      `Invalid id "${id}". Use up to 64 letters, digits, "_" and "-"`,
+    );
+  }
+  return id;
+};
+
+/** an id can't have a dot, so no two ids or files end up with the same name */
+const pathFor = (file: string, id: string | undefined) => {
+  if (id === undefined || file === ":memory:") return file;
+  const { dir, name, ext } = path.parse(file);
+  return path.join(dir, `${name}.${id}${ext}`);
+};
+
+const callback = <T>(name: string, value: T): T => {
+  if (value !== undefined && typeof value !== "function") {
+    throw new Error(`Invalid ${name}: use a function`);
+  }
+  return value;
+};
+
+const proxyUrl = (proxy: string | undefined) => {
+  if (!proxy) return undefined;
+  const protocol = URL.parse(proxy)?.protocol;
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new Error("Invalid proxy. Use an http:// or https:// URL");
+  }
+  return proxy;
+};
+
+const levelOf = (level: LogLevel | undefined) => {
+  if (level !== undefined && !LOG_LEVELS.includes(level)) {
+    throw new Error(
+      `Unknown logLevel "${level}". Use one of: ${LOG_LEVELS.join(", ")}`,
+    );
+  }
+  return level;
+};
 
 export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
   const authType = config.authType ?? DEFAULT_CONFIG.authType;
@@ -120,6 +262,14 @@ export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
     }
   }
 
+  const reconnect = config.reconnect ?? DEFAULT_CONFIG.reconnect;
+  for (const feature of ["BetterReconnect", "CleanSocket"] as const) {
+    if (!reconnect && features.includes(feature)) {
+      throw new Error(`The feature "${feature}" needs \`reconnect\``);
+    }
+  }
+  const id = sessionId(config.id);
+
   const waWebSocketUrls = [
     config.waWebSocketUrl ?? DEFAULT_CONFIG.waWebSocketUrls,
   ].flat();
@@ -131,22 +281,66 @@ export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
   }
 
   return {
+    id,
     authType,
-    authPath: config.authPath ?? DEFAULT_CONFIG.authPath,
+    authPath: pathFor(config.authPath ?? DEFAULT_CONFIG.authPath, id),
     auth: config.auth,
+    messagesPath: pathFor(
+      config.messagesPath ?? DEFAULT_CONFIG.messagesPath,
+      id,
+    ),
+    messageStore: config.messageStore,
+    maxMemoryMessages:
+      config.maxMemoryMessages === Infinity
+        ? Infinity
+        : atLeast(
+            "maxMemoryMessages",
+            config.maxMemoryMessages ?? DEFAULT_CONFIG.maxMemoryMessages,
+            0,
+          ),
     features: new Set(features),
-    keyCacheSize: config.keyCacheSize ?? DEFAULT_CONFIG.keyCacheSize,
+    keyCacheSize: atLeast(
+      "keyCacheSize",
+      config.keyCacheSize ?? DEFAULT_CONFIG.keyCacheSize,
+      1,
+    ),
     browser: config.browser ?? (DEFAULT_CONFIG.browser as Browser),
     version: config.version ?? (DEFAULT_CONFIG.version as WAVersion),
     waWebSocketUrls,
-    connectTimeoutMs:
+    connectTimeoutMs: timerMs(
+      "connectTimeoutMs",
       config.connectTimeoutMs ?? DEFAULT_CONFIG.connectTimeoutMs,
-    qrFirstTimeoutMs:
+    ),
+    qrFirstTimeoutMs: timerMs(
+      "qrFirstTimeoutMs",
       config.qrFirstTimeoutMs ?? DEFAULT_CONFIG.qrFirstTimeoutMs,
-    qrTimeoutMs: config.qrTimeoutMs ?? DEFAULT_CONFIG.qrTimeoutMs,
-    keepAliveMs: config.keepAliveMs ?? DEFAULT_CONFIG.keepAliveMs,
-    deadSocketMs: config.deadSocketMs ?? DEFAULT_CONFIG.deadSocketMs,
-    reconnect: config.reconnect ?? DEFAULT_CONFIG.reconnect,
-    queryTimeoutMs: config.queryTimeoutMs ?? DEFAULT_CONFIG.queryTimeoutMs,
+    ),
+    qrTimeoutMs: timerMs(
+      "qrTimeoutMs",
+      config.qrTimeoutMs ?? DEFAULT_CONFIG.qrTimeoutMs,
+    ),
+    keepAliveMs: timerMs(
+      "keepAliveMs",
+      config.keepAliveMs ?? DEFAULT_CONFIG.keepAliveMs,
+    ),
+    deadSocketMs: timerMs(
+      "deadSocketMs",
+      config.deadSocketMs ?? DEFAULT_CONFIG.deadSocketMs,
+    ),
+    reconnect,
+    cleanSocketMs: timerMs(
+      "cleanSocketMs",
+      config.cleanSocketMs ?? DEFAULT_CONFIG.cleanSocketMs,
+    ),
+    queryTimeoutMs: timerMs(
+      "queryTimeoutMs",
+      config.queryTimeoutMs ?? DEFAULT_CONFIG.queryTimeoutMs,
+    ),
+    defaultSyncType: config.defaultSyncType ?? DEFAULT_CONFIG.defaultSyncType,
+    proxy: proxyUrl(config.proxy),
+    logger: callback("logger", config.logger),
+    logLevel: levelOf(config.logLevel),
+    shouldSyncHistory: callback("shouldSyncHistory", config.shouldSyncHistory),
+    shouldIgnoreJid: callback("shouldIgnoreJid", config.shouldIgnoreJid),
   };
 };

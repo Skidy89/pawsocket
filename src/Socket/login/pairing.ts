@@ -31,7 +31,7 @@ export class Pairing {
         firstMs: config.qrFirstTimeoutMs,
         nextMs: config.qrTimeoutMs,
         onQr: (qr) => this.sock.emit("qr", qr),
-        onExhausted: () => this.sock.close(4408, "QR refs exhausted"),
+        onExhausted: () => this.sock.abandonPairing(4408, "QR refs exhausted"),
       },
     );
   }
@@ -44,7 +44,7 @@ export class Pairing {
       paired = verifyPairSuccess(stanza, this.sock.auth.creds);
     } catch (error) {
       this.sock.reportError(error);
-      this.sock.close(4401, "Pairing failed");
+      this.sock.abandonPairing(4401, "Pairing failed");
       return;
     }
     await this.sock.updateCreds(paired.creds);

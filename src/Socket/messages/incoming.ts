@@ -1,309 +1,385 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
-import { proto } from "../../../WAProto";
+import type * as proto from "../../../WAProto";
 import {
-  getBinaryContent,
   getChild,
   getChildren,
-  isBroadcastJid,
-  isGroupJid,
   isUserJid,
   jidNormalizedUser,
   KeyedMutex,
-  S_WHATSAPP_NET,
   toError,
-  unpadRandomMax16,
 } from "../../utils";
+import { History } from "../history";
+import { fromMessage, isMe, learnMigration } from "../lid";
 import type { Socket } from "../socket";
+import { MessageArchive, toWAMessage } from "./archive";
+import { BotDecryptor, parseBotInfo } from "./bot";
+import { normalizeMessageContent } from "./content";
 import {
-  fromNotification,
-  isMe,
-  one,
-  pairFrom,
-  type Extracted,
-  type Me,
-} from "../signal/lidMapping-Extract";
-import { lidUser } from "../signal/";
-import { toIncomingNotification, type EncryptUpdate } from "./notifications";
+  batchKey,
+  MessageDecryptor,
+  type DecryptResult,
+  type MessageSource,
+  type ReceivedMessage,
+} from "./decrypt";
+import { isIgnoredMessage } from "./ignored";
+import { BotOrphans } from "./orphans";
+import { Receipts } from "./receipts";
+import {
+  isBroadcastMessage,
+  isGroupMessage,
+  isPrivateMessage,
+  type IncomingMessage,
+} from "./types";
 
-export interface MessageKey {
-  id: string;
-  /** the chat: a group JID, or the other person's account JID (even for messages we sent from another device) */
-  remoteJid: string;
-  fromMe: boolean;
-  /** the device that sent it */
-  senderJid: string;
+/** the `error` of an ack that refuses a message */
+const NACK_INVALID_PROTOBUF = 491;
+const NACK_MISSING_MESSAGE_SECRET = 495;
+
+const NACKABLE_TYPES = new Set(["text", "media", "medianotify", "poll"]);
+
+/** the server only takes a refusal for these; the rest is acked even when unreadable */
+const canNack = (node: BinaryNode) => {
+  const type = node.attrs["type"] ?? "";
+  const isHidden = getChildren(node, "enc").some(
+    (enc) => enc.attrs["decrypt-fail"] === "hide",
+  );
+  if (!isHidden) return NACKABLE_TYPES.has(type);
+  return (
+    type === "reaction" ||
+    (type === "poll" && getChild(node, "meta")?.attrs["polltype"] === "vote")
+  );
+};
+
+/** a message that was dealt with, but not handed out nor answered yet */
+interface Prepared {
+  node: BinaryNode;
+  result: DecryptResult;
+  /** undefined when there is nothing to hand out */
+  incoming: IncomingMessage | undefined;
 }
 
-export interface IncomingMessage {
-  key: MessageKey;
-  /** plain object holding only the fields that were sent, no protobuf defaults */
-  message: proto.Message.$Properties;
-  /** the sender's display name, when the server includes it */
-  pushName?: string;
-  /** unix seconds */
-  timestamp: number;
-  /** `peer` for protocol messages from our own phone (history sync, app state keys) */
-  category?: string;
-  stanza: BinaryNode;
-}
+/** splits messages, without reordering them, into runs that can be decrypted together */
+const toRuns = (messages: readonly ReceivedMessage[]) => {
+  const runs: ReceivedMessage[][] = [];
+  let lastKey: string | undefined;
+  for (const message of messages) {
+    const key = batchKey(message);
+    const run = runs.at(-1);
+    if (run && key !== undefined && key === lastKey) run.push(message);
+    else runs.push([message]);
+    lastKey = key;
+  }
+  return runs;
+};
 
-/** `msg` and `pkmsg` use the one-to-one session, `skmsg` the group sender key */
-type EncType = "msg" | "pkmsg" | "skmsg";
-
-const isEncType = (type: string | undefined): type is EncType =>
-  type === "msg" || type === "pkmsg" || type === "skmsg";
-
-/** a one-to-one `<message>`: from a user JID (us on another device included) */
-export const isPrivateMessage = (node: BinaryNode): boolean =>
-  node.tag === "message" &&
-  isUserJid(node.attrs["from"]) &&
-  !node.attrs["participant"];
-
-/** a group `<message>`: `from` is the group, `participant` the device that sent it */
-export const isGroupMessage = (node: BinaryNode): boolean =>
-  node.tag === "message" &&
-  isGroupJid(node.attrs["from"]) &&
-  !!node.attrs["participant"];
-
-/** Receives private and group messages: decrypts them, emits `message`, and acks them to the server. */
+/**
+ * Receives private, group, broadcast and status messages: decrypts them, emits
+ * `message`, and gives the server exactly one answer for each.
+ */
 export class Messages {
   /** one message at a time per sender: a message can carry the key the next one needs */
   private readonly locks = new KeyedMutex();
+  /** by sender: what arrived while earlier messages of theirs were being handled */
+  private readonly waiting = new Map<string, ReceivedMessage[]>();
+  private readonly history: History;
+  private readonly decryptor: MessageDecryptor;
+  readonly receipts: Receipts;
+  private readonly orphans = new BotOrphans();
+  readonly archive: MessageArchive;
 
-  constructor(private readonly sock: Socket) {}
+  constructor(private readonly sock: Socket) {
+    this.history = new History(sock);
+    this.archive = new MessageArchive(sock, (id) => this.replay(id));
+    this.decryptor = new MessageDecryptor(
+      sock,
+      new BotDecryptor(sock, this.archive),
+    );
+    this.receipts = new Receipts(sock);
+  }
+
+  get isIdle() {
+    return this.locks.isIdle;
+  }
 
   register() {
-    this.sock.onNode(
-      (node) => isPrivateMessage(node) || isGroupMessage(node),
-      (node) => this.onMessage(node),
-    );
-    this.sock.onNode(
-      (node) => node.tag === "notification",
-      (node) => this.handleNotification(node),
-    );
-  }
-
-  private async onMessage(node: BinaryNode) {
-    const { id, from, participant } = node.attrs;
-    if (!id || !from) return;
-    const sender = participant ?? from;
-    try {
-      await this.locks.run(sender, () =>
-        this.handleMessage(node, id, from, sender),
-      );
-    } finally {
+    this.sock.onNode({ tag: ["message", "status"] }, (node) => {
+      const isReadable =
+        isPrivateMessage(node) ||
+        isGroupMessage(node) ||
+        isBroadcastMessage(node);
+      if (isReadable) return this.receive(node);
       this.sock.sendAck(node);
-    }
-  }
-  private async handleNotification(node: BinaryNode) {
-    const { from } = node.attrs;
-    if (!from) return;
-    try {
-      await this.locks.run(`notification:${from}`, () =>
-        this.processNotification(node, from),
-      );
-    } finally {
-      this.sock.sendAck(node);
-    }
-  }
-
-  private async processNotification(node: BinaryNode, from: string) {
-    await this.learnMappings(fromNotification(node));
-
-    const notification = toIncomingNotification(node, from);
-    switch (notification.type) {
-      case "encrypt":
-        if (from === S_WHATSAPP_NET) {
-          await this.refreshPreKeys(notification.updates);
-        }
-        break;
-      case "devices":
-        if (notification.action === "remove") {
-          await this.sock.sessions.delete(
-            notification.devices.flatMap(({ jid, lid }) =>
-              lid ? [jid, lid] : [jid],
-            ),
-          );
-        }
-        break;
-      case "newsletter":
-        this.emitNewsletterMessages(node, from);
-        break;
-      case "unknown":
-        this.sock.logger?.warn(
-          "[NOTIFICATION] unknown type",
-          notification.name,
-          node,
-        );
-        break;
-    }
-    this.sock.emit("notification", notification);
-  }
-
-  private async learnMappings(extracted: Extracted[]) {
-    for (const { source, pairs } of extracted) {
-      try {
-        await this.sock.lidMapping.learnMany(pairs, source);
-      } catch (error) {
-        this.sock.logger?.warn(
-          "[LID-MAPPING] not stored",
-          source,
-          toError(error).message,
-        );
-      }
-    }
-  }
-
-  private async refreshPreKeys(updates: EncryptUpdate[]) {
-    for (const { action } of updates) {
-      if (action === "count") await this.sock.prekeys.uploadIfRequired();
-      if (action === "digest") await this.sock.prekeys.verifyDigest();
-    }
-  }
-
-  private emitNewsletterMessages(node: BinaryNode, from: string) {
-    for (const child of getChildren(node, "message")) {
-      const plaintext = getBinaryContent(getChild(child, "plaintext"));
-      const id = child.attrs["message_id"] ?? child.attrs["server_id"];
-      if (!plaintext || !id) continue;
-      try {
-        this.sock.emit("message", {
-          key: { id, remoteJid: from, fromMe: false, senderJid: from },
-          message: proto.Message.toObject(proto.Message.decode(plaintext)),
-          timestamp: Number(child.attrs["t"] ?? node.attrs["t"] ?? 0),
-          stanza: node,
-        });
-      } catch (error) {
-        this.sock.reportError(error);
-      }
-    }
-  }
-
-  private handleMessageMapping(node: BinaryNode, me: Me) {
-    const attrs = node.attrs;
-    const from = attrs["from"];
-    if (isGroupJid(from) || isBroadcastJid(from)) {
-      return one(
-        "process-phone-number-mapping",
-        pairFrom(attrs["participant"], attrs["participant_pn"]) ??
-          pairFrom(attrs["participant"], attrs["participant_lid"]),
-      );
-    }
-    const author = from;
-    const chat = attrs["recipient"];
-    if (!isMe(author, me)) {
-      return one(
-        "process-phone-number-mapping",
-        pairFrom(author, attrs["sender_pn"]) ??
-          pairFrom(author, attrs["sender_lid"]),
-      );
-    }
-    if (!chat) return [];
-    const latest = attrs["recipient_latest_lid"];
-    const direct =
-      pairFrom(chat, attrs["recipient_pn"]) ??
-      pairFrom(chat, attrs["recipient_lid"]);
-    if (direct) return one("process-phone-number-mapping", direct);
-    const peer =
-      pairFrom(chat, attrs["peer_recipient_pn"]) ??
-      pairFrom(chat, attrs["peer_recipient_lid"]);
-    if (!peer) return [];
-    if (latest && lidUser(latest)) {
-      return one(
-        "recipient-latest-lid",
-        { ...peer, old: true },
-        { lid: latest, pn: peer.pn },
-      );
-    }
-    return one(lidUser(chat) ? "peer-lid-message" : "peer-pn-message", peer);
-  }
-  private async handleMessage(
-    node: BinaryNode,
-    id: string,
-    from: string,
-    sender: string,
-  ) {
-    const me = this.sock.auth.creds.me;
-    if (!me) return;
-
-    await this.learnMappings(this.handleMessageMapping(node, me));
-
-    const fromMe = isMe(sender, me);
-    let remoteJid = isGroupJid(from)
-      ? from
-      : jidNormalizedUser(
-          fromMe && node.attrs["recipient"] ? node.attrs["recipient"] : from,
-        );
-
-    let message = await this.decryptContent(node, id, from, sender);
-    if (!message) return;
-
-    const sent = message.deviceSentMessage;
-    if (sent?.message) {
-      if (sent.destinationJid)
-        remoteJid = jidNormalizedUser(sent.destinationJid);
-      message = proto.Message.create({
-        ...sent.message,
-        messageContextInfo:
-          message.messageContextInfo ?? sent.message.messageContextInfo,
-      });
-    }
-
-    this.sock.emit("message", {
-      key: { id, remoteJid, fromMe, senderJid: sender },
-      message: proto.Message.toObject(message),
-      pushName: node.attrs["notify"],
-      timestamp: Number(node.attrs["t"] ?? 0),
-      category: node.attrs["category"],
-      stanza: node,
+      return undefined;
     });
   }
 
   /**
-   * Decrypts every `<enc>` in order. A sender's first group message has two: a
-   * `pkmsg`/`msg` that only hands us their sender key, then the `skmsg` with
-   * the content. The first may fail while we already hold the key, so one
-   * failure doesn't stop the rest.
+   * An unexpected error, such as a store that can't be written, is reported without
+   * an answer: the server then delivers the message again later.
    */
-  private async decryptContent(
-    node: BinaryNode,
-    id: string,
-    from: string,
-    sender: string,
-  ) {
-    const encs = getChildren(node, "enc");
-    const hasGroupContent = encs.some((enc) => enc.attrs["type"] === "skmsg");
-    let content: proto.Message | undefined;
+  private async receive(node: BinaryNode) {
+    const { id, from, participant } = node.attrs;
+    if (!id || !from) return;
+    if (
+      !this.sock.auth.creds.me ||
+      getChild(node, "unavailable") ||
+      isIgnoredMessage(this.sock, node)
+    ) {
+      await this.sock.lidMapping.learnExtracted(
+        fromMessage(node, this.sock.auth.creds.me),
+      );
+      this.sock.sendAck(node);
+      return;
+    }
+    const sender = participant ?? from;
+    const message = { node, source: { id, from, sender } };
+    const burst = this.waiting.get(sender);
+    if (burst) {
+      burst.push(message);
+      return;
+    }
+    this.waiting.set(sender, [message]);
+    await this.locks.run(sender, () => this.handleWaiting(sender));
+  }
 
-    for (const enc of encs) {
-      const type = enc.attrs["type"];
-      const ciphertext = getBinaryContent(enc);
-      if (!isEncType(type) || !ciphertext) continue;
+  /**
+   * Handles everything a sender sent since their last turn. The more behind we
+   * are, as with the offline backlog, the more each native call decrypts.
+   */
+  private async handleWaiting(sender: string) {
+    const burst = this.waiting.get(sender) ?? [];
+    this.waiting.delete(sender);
+    for (const run of toRuns(burst)) {
+      // in order: a message can carry the key the next one needs
+      // eslint-disable-next-line no-await-in-loop
+      await this.handleRun(run);
+    }
+  }
+
+  private async handleRun(run: readonly ReceivedMessage[]) {
+    const [first, ...others] = run;
+    if (!first) return;
+    if (!others.length) {
+      await this.settle(first, () => this.handle(first.node, first.source));
+      return;
+    }
+    const { me } = this.sock.auth.creds;
+    await this.sock.lidMapping.learnExtracted(
+      run.flatMap(({ node }) => fromMessage(node, me)),
+    );
+    const results = await this.decryptor.decryptBatch(run);
+    const prepared: Prepared[] = [];
+    for (const [index, { node, source }] of run.entries()) {
       try {
-        const plaintext =
-          type === "skmsg"
-            ? await this.sock.senderKeys.decrypt(from, sender, ciphertext)
-            : await this.sock.sessions.decrypt(sender, type, ciphertext);
-        const message = proto.Message.decode(unpadRandomMax16(plaintext));
-        if (type === "skmsg" || !hasGroupContent) content = message;
-
-        const { groupId, axolotlSenderKeyDistributionMessage: senderKey } =
-          message.senderKeyDistributionMessage ?? {};
-        if (groupId && senderKey?.length) {
-          await this.sock.senderKeys.store(groupId, sender, senderKey);
+        const result = results[index];
+        if (!result || result instanceof Error) {
+          throw result ?? new Error("Message without a result");
         }
+        // eslint-disable-next-line no-await-in-loop
+        prepared.push(await this.prepare(node, source, result));
       } catch (error) {
-        this.sock.logger?.warn(
-          "[MESSAGE] decrypt failed",
-          id,
-          type,
-          sender,
-          toError(error).message,
-        );
+        this.sock.reportError(error);
       }
     }
+    // one write for the whole run
+    await this.archive.add(
+      prepared.flatMap(({ incoming }) =>
+        incoming ? [toWAMessage(incoming)] : [],
+      ),
+    );
+    for (const { node, result, incoming } of prepared) {
+      if (incoming) this.handOut(incoming);
+      // eslint-disable-next-line no-await-in-loop
+      await this.answer(node, result);
+    }
+  }
 
-    if (!content) this.sock.logger?.log("[MESSAGE] no readable content in", id);
-    return content;
+  /** answers a message once handled; one that failed must not stop those after it */
+  private async settle(
+    { node }: ReceivedMessage,
+    task: () => Promise<DecryptResult>,
+  ) {
+    try {
+      await this.answer(node, await task());
+    } catch (error) {
+      this.sock.reportError(error);
+    }
+  }
+
+  private async handle(
+    node: BinaryNode,
+    source: MessageSource,
+  ): Promise<DecryptResult> {
+    await this.sock.lidMapping.learnExtracted(
+      fromMessage(node, this.sock.auth.creds.me),
+    );
+    return this.finish(
+      node,
+      source,
+      await this.decryptor.decrypt(node, source),
+    );
+  }
+
+  private async finish(
+    node: BinaryNode,
+    source: MessageSource,
+    result: DecryptResult,
+  ): Promise<DecryptResult> {
+    const prepared = await this.prepare(node, source, result);
+    const { incoming } = prepared;
+    if (incoming) {
+      await this.archive.add([toWAMessage(incoming)]);
+      this.handOut(incoming);
+    }
+    return prepared.result;
+  }
+
+  /** all there is to do before the message is stored */
+  private async prepare(
+    node: BinaryNode,
+    source: MessageSource,
+    result: DecryptResult,
+  ): Promise<Prepared> {
+    if (result.status === "deferred") await this.defer(node, result.targetId);
+    if (result.status !== "decrypted") {
+      return { node, result, incoming: undefined };
+    }
+    const incoming = await this.toIncoming(node, source, result.message);
+    if (!incoming) {
+      return { node, result: { status: "invalid" }, incoming: undefined };
+    }
+    await this.learnMigration(incoming);
+    await this.sock.appState.syncer.receive(incoming);
+    return { node, result, incoming };
+  }
+
+  private handOut(incoming: IncomingMessage) {
+    this.emitMessage(incoming);
+    this.history.handle(incoming);
+  }
+
+  async publish(incoming: IncomingMessage) {
+    await this.archive.add([toWAMessage(incoming)]);
+    this.emitMessage(incoming);
+  }
+
+  private emitMessage(incoming: IncomingMessage) {
+    try {
+      this.sock.emit("message", incoming);
+    } catch (error) {
+      this.sock.reportError(error);
+    }
+  }
+
+  private async learnMigration({ key, message }: IncomingMessage) {
+    const mapping =
+      normalizeMessageContent(message)?.protocolMessage
+        ?.lidMigrationMappingSyncMessage;
+    if (!mapping || !key.fromMe) return;
+    try {
+      await learnMigration(this.sock.lidMapping, mapping);
+    } catch (error) {
+      this.sock.reportError(error);
+    }
+  }
+
+  private async defer(node: BinaryNode, targetId: string) {
+    this.orphans.add(targetId, node);
+    const secrets = await this.archive.botSecrets(targetId);
+    if (secrets.length) this.replay(targetId);
+  }
+
+  private replay(targetId: string) {
+    for (const node of this.orphans.take(targetId)) {
+      const { id, from, participant } = node.attrs;
+      if (!id || !from) continue;
+      const source = { id, from, sender: participant ?? from };
+      this.locks
+        .run(source.sender, () => this.handle(node, source))
+        .catch((error) => this.sock.reportError(error));
+    }
+  }
+
+  private async answer(node: BinaryNode, result: DecryptResult) {
+    try {
+      switch (result.status) {
+        case "decrypted":
+        case "duplicate":
+          await this.receipts.sendDelivery(node);
+          break;
+        case "retry":
+          await this.receipts.sendRetry(node, result.count + 1, result.reason);
+          break;
+        case "invalid":
+          this.sock.sendAck(
+            node,
+            canNack(node) ? NACK_INVALID_PROTOBUF : undefined,
+          );
+          break;
+        case "refused":
+          this.sock.sendAck(
+            node,
+            canNack(node) ? NACK_MISSING_MESSAGE_SECRET : undefined,
+          );
+          break;
+        case "deferred":
+        case "unsupported":
+          this.sock.sendAck(node);
+          break;
+      }
+    } catch (error) {
+      this.sock.logger?.warn(
+        "[MESSAGE] not answered",
+        node.attrs["id"],
+        toError(error).message,
+      );
+    }
+  }
+
+  private async toIncoming(
+    node: BinaryNode,
+    { id, from, sender }: MessageSource,
+    decrypted: proto.Message,
+  ): Promise<IncomingMessage | undefined> {
+    const { recipient, notify, t, category } = node.attrs;
+    const fromMe = isMe(sender, this.sock.auth.creds.me);
+    let message = decrypted;
+    let chat = fromMe && recipient ? recipient : from;
+
+    const sent = decrypted.deviceSentMessage;
+    if (sent) {
+      // only our own devices may say where a message was sent
+      if (!fromMe || !sent.message) {
+        this.sock.logger?.warn("[MESSAGE] bad device-sent message", id, sender);
+        return undefined;
+      }
+      message = sent.message;
+      if (decrypted.messageContextInfo) {
+        message.messageContextInfo = decrypted.messageContextInfo;
+      }
+      if (isUserJid(from) && sent.destinationJid) chat = sent.destinationJid;
+    }
+
+    const isUserChat = isUserJid(chat);
+    const remoteJid = isUserChat ? jidNormalizedUser(chat) : chat;
+    const { lidMapping } = this.sock;
+    return {
+      key: {
+        id,
+        remoteJid,
+        remoteJidAlt: isUserChat
+          ? await lidMapping.getAlternate(remoteJid)
+          : undefined,
+        fromMe,
+        senderJid: sender,
+        senderAlt: await lidMapping.getAlternate(sender),
+      },
+      message,
+      pushName: notify,
+      timestamp: Number(t ?? 0),
+      category,
+      bot: parseBotInfo(node),
+      stanza: node,
+    };
   }
 }

@@ -1,5 +1,14 @@
 import type { SignalKeyStore, SignalKeyType, SignalKeyTypes } from "./login";
 
+const CACHED_ELSEWHERE = new Set<string>([
+  "device-list",
+  "group-info",
+  // there can be thousands, which would push out the keys messages need
+  "app-state-entry",
+]);
+
+const cacheKey = (type: string, id: string) => `${type}\u0000${id}`;
+
 /**
  * The `CachedKeys` feature: an LRU of recently used keys in front of a store.
  * Writes go through to the store, so the cache never holds anything the store
@@ -8,9 +17,8 @@ import type { SignalKeyStore, SignalKeyType, SignalKeyTypes } from "./login";
 export const withCachedKeys = (
   store: SignalKeyStore,
   maxEntries: number,
-): SignalKeyStore => {
+): SignalKeyStore & { clear(): void } => {
   const cache = new Map<string, unknown>();
-  const cacheKey = (type: string, id: string) => `${type}\u0000${id}`;
 
   const remember = (key: string, value: unknown) => {
     cache.delete(key);
@@ -23,24 +31,28 @@ export const withCachedKeys = (
   };
 
   return {
+    clear() {
+      cache.clear();
+    },
     async get<T extends SignalKeyType>(type: T, ids: string[]) {
-      const out: Record<string, SignalKeyTypes[T]> = {};
+      if (CACHED_ELSEWHERE.has(type)) return store.get(type, ids);
+      const out = new Map<string, SignalKeyTypes[T]>();
       const missing: string[] = [];
       for (const id of ids) {
         const key = cacheKey(type, id);
         if (cache.has(key)) {
           const value = cache.get(key);
           remember(key, value); // mark as recently used
-          out[id] = value as SignalKeyTypes[T];
+          out.set(id, value as SignalKeyTypes[T]);
         } else {
           missing.push(id);
         }
       }
       if (missing.length) {
         const fetched = await store.get(type, missing);
-        for (const [id, value] of Object.entries(fetched)) {
+        for (const [id, value] of fetched) {
           remember(cacheKey(type, id), value);
-          out[id] = value;
+          out.set(id, value);
         }
       }
       return out;
@@ -48,6 +60,7 @@ export const withCachedKeys = (
     async set(data) {
       await store.set(data);
       for (const [type, entries] of Object.entries(data)) {
+        if (CACHED_ELSEWHERE.has(type)) continue;
         for (const [id, value] of Object.entries(entries)) {
           const key = cacheKey(type, id);
           if (value === null || value === undefined) cache.delete(key);

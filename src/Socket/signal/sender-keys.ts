@@ -1,64 +1,119 @@
 import {
   groupDecryptBatchAsync,
+  groupEncryptWithSkdm,
   groupProcessDistributionMessage,
 } from "@skidy89/signal-protocol";
-import { KeyedMutex } from "../../utils";
+import { asBuffer } from "../../utils";
 import type { Socket } from "../socket";
-import { signalAddress } from "./sessions";
+import { resolveAddress, type DeviceAddress } from "./address";
+import { decryptBatch, decryptSingle, type BatchResult } from "./batch";
+import { SignalRecords } from "./records";
+
+/** a `skmsg` ciphertext, its group, and the device that sent it */
+export interface GroupBatchMessage {
+  group: string;
+  sender: string;
+  ciphertext: Uint8Array;
+}
+
+export interface EncryptedGroupMessage {
+  ciphertext: Buffer;
+  /** our sender key, for members who don't have it: they can read from this message on */
+  distribution: Buffer;
+}
+
+const contextOf = (group: string, sender: string) =>
+  `skmsg from ${sender} in ${group}`;
 
 /**
  * Group sender keys, one per group and sending device. Each sender hands us
- * theirs inside a one-to-one message. Records live in the key store under
- * `sender-key`; changes to one go through a lock, as in `SignalSessions`.
+ * theirs inside a one-to-one message, and so do we with ours.
  */
 export class SenderKeys {
-  private readonly locks = new KeyedMutex();
+  private readonly records: SignalRecords;
 
-  constructor(private readonly sock: Socket) {}
+  constructor(private readonly sock: Socket) {
+    this.records = new SignalRecords(sock.auth.keys, "sender-key");
+  }
 
   /** saves the sender key a device gave us for a group */
   async store(group: string, sender: string, distribution: Uint8Array) {
-    const id = this.recordId(group, sender);
-    await this.locks.run(id, async () =>
-      this.saveRecord(
-        id,
-        groupProcessDistributionMessage(
-          await this.loadRecord(id),
-          Buffer.from(distribution),
-        ),
-      ),
+    await this.records.update(
+      await this.address(group, sender),
+      async (record) => ({
+        record: groupProcessDistributionMessage(record, asBuffer(distribution)),
+        result: undefined,
+      }),
     );
   }
 
-  async decrypt(group: string, sender: string, ciphertext: Uint8Array) {
-    const id = this.recordId(group, sender);
-    return this.locks.run(id, async () => {
-      const record = await this.loadRecord(id);
-      if (!record) throw new Error(`No sender key from ${sender} in ${group}`);
-      const [batch] = await groupDecryptBatchAsync([
-        { record, msgs: [Buffer.from(ciphertext)] },
-      ]);
-      const result = batch?.results[0];
-      if (!result?.plaintext || !batch?.newRecord) {
-        throw new Error(
-          `Decrypting skmsg from ${sender} failed: ${result?.error}`,
+  /** encrypts already padded content with our own sender key, created on first use */
+  async encrypt(
+    group: string,
+    plaintext: Uint8Array,
+  ): Promise<EncryptedGroupMessage> {
+    const { me } = this.sock.auth.creds;
+    if (!me) throw new Error("Cannot encrypt for a group before login");
+    return this.records.update(
+      await this.address(group, me.id),
+      async (record) => {
+        const { ciphertext, skdm, newRecord } = groupEncryptWithSkdm(
+          record,
+          asBuffer(plaintext),
         );
-      }
-      await this.saveRecord(id, batch.newRecord);
-      return result.plaintext;
-    });
+        return {
+          record: newRecord,
+          result: { ciphertext, distribution: skdm },
+        };
+      },
+    );
   }
 
-  private recordId(group: string, sender: string) {
-    return `${group}::${signalAddress(sender)}`;
+  /** whether we have a key of our own for the group */
+  async has(group: string): Promise<boolean> {
+    const { me } = this.sock.auth.creds;
+    if (!me) return false;
+    return !!(await this.records.get(await this.address(group, me.id)));
   }
 
-  private async loadRecord(id: string) {
-    const record = (await this.sock.auth.keys.get("sender-key", [id]))[id];
-    return record ? Buffer.from(record) : null;
+  /** forgets our own key, so that the next message uses one that former members don't have */
+  async rotate(group: string) {
+    const { me } = this.sock.auth.creds;
+    if (me) await this.records.delete(await this.address(group, me.id));
   }
 
-  private saveRecord(id: string, record: Uint8Array) {
-    return this.sock.auth.keys.set({ "sender-key": { [id]: record } });
+  async decrypt(group: string, sender: string, ciphertext: Uint8Array) {
+    return this.records.update(await this.address(group, sender), (record) =>
+      decryptSingle(groupDecryptBatchAsync, record, {
+        context: contextOf(group, sender),
+        ciphertext,
+      }),
+    );
+  }
+
+  /** decrypts a burst of `skmsg`; see {@link decryptBatch} */
+  decryptBatch(messages: readonly GroupBatchMessage[]): Promise<BatchResult[]> {
+    return decryptBatch(
+      this.records,
+      groupDecryptBatchAsync,
+      messages.map(({ group, sender, ciphertext }) => ({
+        group,
+        sender,
+        ciphertext,
+        context: contextOf(group, sender),
+      })),
+      ({ group, sender }) => this.address(group, sender),
+    );
+  }
+
+  private async address(group: string, sender: string): Promise<DeviceAddress> {
+    const { current, previous } = await resolveAddress(
+      sender,
+      this.sock.lidMapping,
+    );
+    return {
+      current: `${group}::${current}`,
+      previous: previous ? `${group}::${previous}` : undefined,
+    };
   }
 }

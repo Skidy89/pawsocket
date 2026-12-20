@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
-import { Worker } from "node:worker_threads";
+import path from "node:path";
 
-import { decodeCreds, encodeCreds } from "./codec";
+import { decodeCreds, encodeCreds, isSignalKeyType, keyCodecs } from "./codec";
 import {
   initAuthCreds,
   type AuthState,
@@ -9,142 +9,118 @@ import {
   type SignalKeyType,
   type SignalKeyTypes,
 } from "./login";
-import type { WorkerCommand, WorkerResponse } from "./sqlite-worker";
 
-type PendingRequest = {
-  resolve: (result: unknown) => void;
-  reject: (error: Error) => void;
+/** the sessions in use: two sockets with the same one would corrupt it */
+const inUse = new Set<string>();
+
+const sessionKey = (file: string) => {
+  const full = path.resolve(file);
+  return process.platform === "win32" ? full.toLowerCase() : full;
 };
 
-/** keeps creds and signal keys in one SQLite file as protobuf, so a session survives restarts */
-export const makeSqliteAuthState = (path: string): AuthState => {
-  const db = new Database(path, { create: true });
-  let creds;
+export const makeSqliteAuthState = (file: string): AuthState => {
+  const key = file === ":memory:" ? undefined : sessionKey(file);
+  if (key && inUse.has(key)) {
+    throw new Error(
+      `The session in ${file} is in use by another socket. Give each socket its own \`id\`, or call \`end()\` on the other one first`,
+    );
+  }
+  const db = new Database(file, { create: true });
   try {
-    db.run("PRAGMA journal_mode = WAL");
-    db.run(`
-			CREATE TABLE IF NOT EXISTS creds (
-				id TEXT PRIMARY KEY,
-				value BLOB NOT NULL
-			);
-			CREATE TABLE IF NOT EXISTS keys (
-				type TEXT NOT NULL,
-				id TEXT NOT NULL,
-				value BLOB NOT NULL,
-				PRIMARY KEY (type, id)
-			);
-		`);
-
-    const readCreds = db.query<{ value: Uint8Array }, [string]>(
-      "SELECT value FROM creds WHERE id = ?",
-    );
-    const writeCreds = db.query(
-      "INSERT INTO creds (id, value) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value",
-    );
-    const stored = readCreds.get("creds");
-    creds = stored ? decodeCreds(stored.value) : initAuthCreds();
-    if (!stored) writeCreds.run("creds", encodeCreds(creds));
+    const state = openAuthState(db, () => {
+      if (key) inUse.delete(key);
+    });
+    if (key) inUse.add(key);
+    return state;
   } catch (error) {
     db.close();
     throw error;
   }
-  db.close();
+};
 
-  const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), {
-    workerData: { dbPath: path },
+const openAuthState = (db: Database, onClosed: () => void): AuthState => {
+  db.run("PRAGMA journal_mode = WAL");
+  db.run("PRAGMA synchronous = NORMAL");
+  db.run("PRAGMA wal_autocheckpoint = 4000");
+  db.run("PRAGMA cache_size = 10000");
+  db.run(`
+    CREATE TABLE IF NOT EXISTS creds (
+      id TEXT PRIMARY KEY,
+      value BLOB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS keys (
+      type TEXT NOT NULL,
+      id TEXT NOT NULL,
+      value BLOB NOT NULL,
+      PRIMARY KEY (type, id)
+    );
+  `);
+
+  const readCreds = db.query<{ value: Uint8Array }, [string]>(
+    "SELECT value FROM creds WHERE id = ?",
+  );
+  const writeCreds = db.query(
+    "INSERT INTO creds (id, value) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value",
+  );
+  const readKey = db.query<{ value: Uint8Array }, [string, string]>(
+    "SELECT value FROM keys WHERE type = ? AND id = ?",
+  );
+  const writeKey = db.query(
+    "INSERT INTO keys (type, id, value) VALUES (?, ?, ?) ON CONFLICT(type, id) DO UPDATE SET value = excluded.value",
+  );
+  const deleteKey = db.query("DELETE FROM keys WHERE type = ? AND id = ?");
+
+  const stored = readCreds.get("creds");
+  const creds = stored ? decodeCreds(stored.value) : initAuthCreds();
+  if (!stored) writeCreds.run("creds", encodeCreds(creds));
+
+  const setBucket = <T extends SignalKeyType>(
+    type: T,
+    entries: Record<string, SignalKeyTypes[T] | null> | undefined,
+  ) => {
+    for (const [id, value] of Object.entries(entries ?? {})) {
+      if (value === null || value === undefined) deleteKey.run(type, id);
+      else writeKey.run(type, id, keyCodecs[type].encode(value));
+    }
+  };
+  const setKeys = db.transaction((data: SignalKeyData) => {
+    for (const [type, entries] of Object.entries(data)) {
+      if (!isSignalKeyType(type)) throw new Error(`Unknown key type "${type}"`);
+      setBucket(type, entries);
+    }
   });
-  const pending = new Map<number, PendingRequest>();
-  let nextId = 0;
-  let closing = false;
+
   let closed = false;
-
-  const rejectPending = (error: Error) => {
-    for (const request of pending.values()) request.reject(error);
-    pending.clear();
-  };
-
-  worker.on("message", (response: WorkerResponse) => {
-    const request = pending.get(response.id);
-    if (!request) return;
-    pending.delete(response.id);
-    if (response.error !== undefined) request.reject(new Error(response.error));
-    else request.resolve(response.result);
-  });
-  worker.on("error", (error) =>
-    rejectPending(error instanceof Error ? error : new Error(String(error))),
-  );
-  worker.on("exit", (code) => {
-    if (!closing) {
-      rejectPending(
-        new Error(`SQLite auth worker exited unexpectedly (${code})`),
-      );
-    }
-  });
-
-  const send = <T>(command: WorkerCommand): Promise<T> => {
-    if (closed || (closing && command.op !== "close")) {
-      return Promise.reject(new Error("SQLite auth worker is closed"));
-    }
-    const id = nextId++;
-    return new Promise<T>((resolve, reject) => {
-      pending.set(id, {
-        resolve: (result) => resolve(result as T),
-        reject,
-      });
-      worker.postMessage({ ...command, id });
-    });
-  };
-
-  let initializationError: unknown;
-  const ready = send<Uint8Array>({
-    op: "initialize",
-    initialCreds: encodeCreds(creds),
-  }).then(
-    () => undefined,
-    (error: unknown) => {
-      initializationError = error;
-    },
-  );
-  const ensureReady = async () => {
-    await ready;
-    if (initializationError) throw initializationError;
+  const ensureOpen = () => {
+    if (closed) throw new Error("SQLite auth store is closed");
   };
 
   return {
     creds,
     keys: {
       async get<T extends SignalKeyType>(type: T, ids: string[]) {
-        await ensureReady();
-        const rows = await send<
-          Array<{ id: string; value: SignalKeyTypes[T] }>
-        >({
-          op: "get",
-          type,
-          ids,
-        });
-        const out: Record<string, SignalKeyTypes[T]> = {};
-        for (const { id, value } of rows) out[id] = value;
+        ensureOpen();
+        const out = new Map<string, SignalKeyTypes[T]>();
+        for (const id of ids) {
+          const row = readKey.get(type, id);
+          if (row) out.set(id, keyCodecs[type].decode(row.value));
+        }
         return out;
       },
-      async set(data: SignalKeyData) {
-        await ensureReady();
-        await send<void>({ op: "set", data });
+      async set(data) {
+        ensureOpen();
+        setKeys(data);
       },
     },
     async saveCreds() {
-      await ensureReady();
-      await send<void>({ op: "save-creds", value: encodeCreds(creds) });
+      ensureOpen();
+      writeCreds.run("creds", encodeCreds(creds));
     },
     async close() {
       if (closed) return;
-      closing = true;
-      try {
-        await ensureReady();
-        await send<void>({ op: "close" });
-      } finally {
-        closed = true;
-        await worker.terminate();
-      }
+      closed = true;
+      db.close();
+      onClosed();
     },
   };
 };

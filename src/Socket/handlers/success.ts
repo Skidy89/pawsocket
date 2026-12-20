@@ -1,5 +1,5 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
-import { S_WHATSAPP_NET } from "../../utils";
+import { S_WHATSAPP_NET, toError } from "../../utils";
 import type { Socket } from "../socket";
 
 /** what the server tells us in `<success>` */
@@ -36,10 +36,16 @@ export const handleSuccess = async (sock: Socket, node: BinaryNode) => {
 
   const { me } = sock.auth.creds;
   if (me) {
+    const lid = info.lid ?? me.lid;
     await sock.updateCreds({
       registered: true,
-      me: { ...me, lid: info.lid ?? me.lid },
+      me: { id: me.id, name: me.name, lid },
     });
+    if (lid) {
+      await sock.lidMapping.learnExtracted([
+        { source: "own-account", pairs: [{ lid, pn: me.id }] },
+      ]);
+    }
   }
 
   try {
@@ -48,8 +54,21 @@ export const handleSuccess = async (sock: Socket, node: BinaryNode) => {
     sock.reportError(error);
   }
   await sendPassiveIq(sock, "active");
+  try {
+    await sock.prekeys.verifyDigest();
+  } catch (error) {
+    sock.logger?.warn("[PREKEYS] digest failed", toError(error).message);
+  }
   sock.sendUnifiedSession();
+  void sock.tcTokens.refreshNctGate();
 
   sock.logger?.log("[LOGIN] ready", info);
+  sock.onReady();
+  try {
+    await sock.presence.restore();
+    await sock.appState.syncer.start();
+  } catch (error) {
+    sock.reportError(error);
+  }
   sock.emit("ready", info);
 };

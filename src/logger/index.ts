@@ -1,44 +1,82 @@
 import { inspect } from "node:util";
 
+export const logUnhandledError = (error: Error) =>
+  console.error("[pawsocket] unhandled error:", error);
+
+export type LogLevel = "debug" | "info" | "warn" | "error";
+
+export const LOG_LEVELS: readonly LogLevel[] = [
+  "debug",
+  "info",
+  "warn",
+  "error",
+];
+
+export interface LogEntry {
+  level: LogLevel;
+  message: string;
+  data: readonly unknown[];
+}
+
+export type LogSink = (entry: LogEntry) => void;
+
+const COLORS: Record<LogLevel, number> = {
+  debug: 90,
+  info: 36,
+  warn: 33,
+  error: 31,
+};
+
+const inspectValue = (value: unknown) =>
+  inspect(value, {
+    colors: true,
+    depth: 5,
+    compact: true,
+    breakLength: Infinity,
+    maxArrayLength: Infinity,
+    maxStringLength: Infinity,
+  });
+
+export const consoleSink: LogSink = ({ level, message, data }) => {
+  const timestamp = new Date().toISOString().slice(11, 23);
+  const text = [message, ...data.map(inspectValue)].join(" ");
+  console.log(
+    `\x1b[90m[${timestamp}]\x1b[0m \x1b[${COLORS[level]}m${level.toUpperCase().padEnd(5)}\x1b[0m ${text}`,
+  );
+};
+
 export class Logger {
-  constructor(private readonly debug = false) {}
+  private readonly threshold: number;
 
-  private write(level: string, color: number, ...args: unknown[]) {
-    if (!this.debug) return;
-
-    const timestamp = new Date().toISOString().slice(11, 23);
-
-    const message = args
-      .map((value) =>
-        inspect(value, {
-          colors: true,
-          depth: 5,
-          compact: true,
-          breakLength: Infinity,
-          maxArrayLength: Infinity,
-          maxStringLength: Infinity,
-        }),
-      )
-      .join(" ");
-
-    console.log(
-      `\x1b[90m[${timestamp}]\x1b[0m \x1b[${color}m${level.padEnd(5)}\x1b[0m ${message}`,
-    );
+  constructor(
+    level: LogLevel = "debug",
+    private readonly sink: LogSink = consoleSink,
+  ) {
+    this.threshold = LOG_LEVELS.indexOf(level);
   }
 
-  log(...args: unknown[]) {
-    this.write("INFO", 36, ...args);
+  private write(level: LogLevel, message: string, data: readonly unknown[]) {
+    if (LOG_LEVELS.indexOf(level) < this.threshold) return;
+    try {
+      this.sink({ level, message, data });
+    } catch (error) {
+      console.error("[pawsocket] logger failed:", error);
+    }
   }
 
-  warn(...args: unknown[]) {
-    this.write("WARN", 33, ...args);
+  log(message: string, ...data: unknown[]) {
+    this.write("info", message, data);
   }
 
-  error(...args: unknown[]) {
-    this.write("ERROR", 31, ...args);
+  warn(message: string, ...data: unknown[]) {
+    this.write("warn", message, data);
   }
 
-  debugLog(...args: unknown[]) {
-    this.write("DEBUG", 90, ...args);
+  error(message: string, ...data: unknown[]) {
+    this.write("error", message, data);
+  }
+
+  debugLog(message: string, ...data: unknown[]) {
+    this.write("debug", message, data);
   }
 }

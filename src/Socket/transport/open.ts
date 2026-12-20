@@ -9,6 +9,7 @@ export const withRoutingInfo = (url: string, routingInfo?: Uint8Array) => {
 
 export const openFastest = (
   urls: readonly string[],
+  proxy: string | undefined,
   callbacks: {
     onOpen: (ws: WebSocket) => void;
     onFail: (error: Error) => void;
@@ -21,7 +22,8 @@ export const openFastest = (
   };
 
   const sockets = urls.map((url) => {
-    const ws = new WebSocket(url, { headers: { Origin: WA_ORIGIN } });
+    const headers = { Origin: WA_ORIGIN };
+    const ws = new WebSocket(url, proxy ? { headers, proxy } : { headers });
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
       if (done) return ws.close(1000, "loser socket");
