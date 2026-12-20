@@ -8386,7 +8386,7 @@ export const ADVSignedDeviceIdentity: MessageFns<ADVSignedDeviceIdentity> = {
               break;
             }
 
-            message.details = Buffer.from(reader.bytes());
+            message.details = reader.bytes();
             continue;
           }
           case 2: {
@@ -8394,7 +8394,7 @@ export const ADVSignedDeviceIdentity: MessageFns<ADVSignedDeviceIdentity> = {
               break;
             }
 
-            message.accountSignatureKey = Buffer.from(reader.bytes());
+            message.accountSignatureKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -8402,7 +8402,7 @@ export const ADVSignedDeviceIdentity: MessageFns<ADVSignedDeviceIdentity> = {
               break;
             }
 
-            message.accountSignature = Buffer.from(reader.bytes());
+            message.accountSignature = reader.bytes();
             continue;
           }
           case 4: {
@@ -8410,7 +8410,7 @@ export const ADVSignedDeviceIdentity: MessageFns<ADVSignedDeviceIdentity> = {
               break;
             }
 
-            message.deviceSignature = Buffer.from(reader.bytes());
+            message.deviceSignature = reader.bytes();
             continue;
           }
         }
@@ -8470,7 +8470,7 @@ export const ADVSignedDeviceIdentityHMAC: MessageFns<ADVSignedDeviceIdentityHMAC
                 break;
               }
 
-              message.details = Buffer.from(reader.bytes());
+              message.details = reader.bytes();
               continue;
             }
             case 2: {
@@ -8478,7 +8478,7 @@ export const ADVSignedDeviceIdentityHMAC: MessageFns<ADVSignedDeviceIdentityHMAC
                 break;
               }
 
-              message.hmac = Buffer.from(reader.bytes());
+              message.hmac = reader.bytes();
               continue;
             }
             case 3: {
@@ -8545,7 +8545,7 @@ export const ADVSignedKeyIndexList: MessageFns<ADVSignedKeyIndexList> = {
               break;
             }
 
-            message.details = Buffer.from(reader.bytes());
+            message.details = reader.bytes();
             continue;
           }
           case 2: {
@@ -8553,7 +8553,7 @@ export const ADVSignedKeyIndexList: MessageFns<ADVSignedKeyIndexList> = {
               break;
             }
 
-            message.accountSignature = Buffer.from(reader.bytes());
+            message.accountSignature = reader.bytes();
             continue;
           }
           case 3: {
@@ -8561,7 +8561,7 @@ export const ADVSignedKeyIndexList: MessageFns<ADVSignedKeyIndexList> = {
               break;
             }
 
-            message.accountSignatureKey = Buffer.from(reader.bytes());
+            message.accountSignatureKey = reader.bytes();
             continue;
           }
         }
@@ -10966,7 +10966,7 @@ export const AIRichResponseUnifiedResponse: MessageFns<AIRichResponseUnifiedResp
                 break;
               }
 
-              message.data = Buffer.from(reader.bytes());
+              message.data = reader.bytes();
               continue;
             }
             case 2: {
@@ -10974,7 +10974,7 @@ export const AIRichResponseUnifiedResponse: MessageFns<AIRichResponseUnifiedResp
                 break;
               }
 
-              message.gzipData = Buffer.from(reader.bytes());
+              message.gzipData = reader.bytes();
               continue;
             }
           }
@@ -11883,7 +11883,7 @@ export const BizAccountPayload: MessageFns<BizAccountPayload> = {
               break;
             }
 
-            message.bizAcctLinkInfo = Buffer.from(reader.bytes());
+            message.bizAcctLinkInfo = reader.bytes();
             continue;
           }
         }
@@ -12155,7 +12155,7 @@ export const BotAgentDeepLinkMetadata: MessageFns<BotAgentDeepLinkMetadata> = {
               break;
             }
 
-            message.clientPublicKey = Buffer.from(reader.bytes());
+            message.clientPublicKey = reader.bytes();
             continue;
           }
         }
@@ -13771,7 +13771,7 @@ export const BotLinkedAccountsMetadata: MessageFns<BotLinkedAccountsMetadata> =
                 break;
               }
 
-              message.acAuthTokens = Buffer.from(reader.bytes());
+              message.acAuthTokens = reader.bytes();
               continue;
             }
             case 3: {
@@ -14778,7 +14778,7 @@ export const BotMetadata: MessageFns<BotMetadata> = {
               break;
             }
 
-            message.aiConversationContext = Buffer.from(reader.bytes());
+            message.aiConversationContext = reader.bytes();
             continue;
           }
           case 21: {
@@ -15064,7 +15064,7 @@ export const BotMetadata: MessageFns<BotMetadata> = {
               break;
             }
 
-            message.internalMetadata = Buffer.from(reader.bytes());
+            message.internalMetadata = reader.bytes();
             continue;
           }
         }
@@ -17095,7 +17095,7 @@ export const BotSignatureVerificationUseCaseProof: MessageFns<BotSignatureVerifi
                 break;
               }
 
-              message.signature = Buffer.from(reader.bytes());
+              message.signature = reader.bytes();
               continue;
             }
             case 4: {
@@ -17106,7 +17106,7 @@ export const BotSignatureVerificationUseCaseProof: MessageFns<BotSignatureVerifi
               if (message.certificateChain === undefined) {
                 message.certificateChain = [];
               }
-              const el = Buffer.from(reader.bytes());
+              const el = reader.bytes();
               if (el !== undefined) {
                 message.certificateChain!.push(el);
               }
@@ -17193,7 +17193,7 @@ export const BotSignatureVerificationUseCaseProof_CertificateSKI: MessageFns<Bot
                 break;
               }
 
-              message.ski = Buffer.from(reader.bytes());
+              message.ski = reader.bytes();
               continue;
             }
           }
@@ -18214,7 +18214,7 @@ export const CertChain_NoiseCertificate: MessageFns<CertChain_NoiseCertificate> 
                 break;
               }
 
-              message.details = Buffer.from(reader.bytes());
+              message.details = reader.bytes();
               continue;
             }
             case 2: {
@@ -18222,7 +18222,7 @@ export const CertChain_NoiseCertificate: MessageFns<CertChain_NoiseCertificate> 
                 break;
               }
 
-              message.signature = Buffer.from(reader.bytes());
+              message.signature = reader.bytes();
               continue;
             }
           }
@@ -18304,7 +18304,7 @@ export const CertChain_NoiseCertificate_Details: MessageFns<CertChain_NoiseCerti
                 break;
               }
 
-              message.key = Buffer.from(reader.bytes());
+              message.key = reader.bytes();
               continue;
             }
             case 4: {
@@ -18645,7 +18645,7 @@ export const ChatRowOpaqueData_DraftMessage_CtwaContextData: MessageFns<ChatRowO
                 break;
               }
 
-              message.conversionData = Buffer.from(reader.bytes());
+              message.conversionData = reader.bytes();
               continue;
             }
             case 3: {
@@ -19005,7 +19005,7 @@ export const ClientPairingProps: MessageFns<ClientPairingProps> = {
               break;
             }
 
-            message.subscriptionSyncPayload = Buffer.from(reader.bytes());
+            message.subscriptionSyncPayload = reader.bytes();
             continue;
           }
           case 6: {
@@ -19021,7 +19021,7 @@ export const ClientPairingProps: MessageFns<ClientPairingProps> = {
               break;
             }
 
-            message.companionAddPeerPayload = Buffer.from(reader.bytes());
+            message.companionAddPeerPayload = reader.bytes();
             continue;
           }
           case 8: {
@@ -19372,7 +19372,7 @@ export const ClientPayload: MessageFns<ClientPayload> = {
               break;
             }
 
-            message.fbCat = Buffer.from(reader.bytes());
+            message.fbCat = reader.bytes();
             continue;
           }
           case 22: {
@@ -19380,7 +19380,7 @@ export const ClientPayload: MessageFns<ClientPayload> = {
               break;
             }
 
-            message.fbUserAgent = Buffer.from(reader.bytes());
+            message.fbUserAgent = reader.bytes();
             continue;
           }
           case 23: {
@@ -19420,7 +19420,7 @@ export const ClientPayload: MessageFns<ClientPayload> = {
               break;
             }
 
-            message.fbDeviceId = Buffer.from(reader.bytes());
+            message.fbDeviceId = reader.bytes();
             continue;
           }
           case 33: {
@@ -19436,7 +19436,7 @@ export const ClientPayload: MessageFns<ClientPayload> = {
               break;
             }
 
-            message.paddingBytes = Buffer.from(reader.bytes());
+            message.paddingBytes = reader.bytes();
             continue;
           }
           case 36: {
@@ -19541,7 +19541,7 @@ export const ClientPayload: MessageFns<ClientPayload> = {
               break;
             }
 
-            message.testIsolationId = Buffer.from(reader.bytes());
+            message.testIsolationId = reader.bytes();
             continue;
           }
           case 49: {
@@ -19700,7 +19700,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.eRegid = Buffer.from(reader.bytes());
+              message.eRegid = reader.bytes();
               continue;
             }
             case 2: {
@@ -19708,7 +19708,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.eKeytype = Buffer.from(reader.bytes());
+              message.eKeytype = reader.bytes();
               continue;
             }
             case 3: {
@@ -19716,7 +19716,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.eIdent = Buffer.from(reader.bytes());
+              message.eIdent = reader.bytes();
               continue;
             }
             case 4: {
@@ -19724,7 +19724,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.eSkeyId = Buffer.from(reader.bytes());
+              message.eSkeyId = reader.bytes();
               continue;
             }
             case 5: {
@@ -19732,7 +19732,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.eSkeyVal = Buffer.from(reader.bytes());
+              message.eSkeyVal = reader.bytes();
               continue;
             }
             case 6: {
@@ -19740,7 +19740,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.eSkeySig = Buffer.from(reader.bytes());
+              message.eSkeySig = reader.bytes();
               continue;
             }
             case 7: {
@@ -19748,7 +19748,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.buildHash = Buffer.from(reader.bytes());
+              message.buildHash = reader.bytes();
               continue;
             }
             case 8: {
@@ -19756,7 +19756,7 @@ export const ClientPayload_DevicePairingRegistrationData: MessageFns<ClientPaylo
                 break;
               }
 
-              message.deviceProps = Buffer.from(reader.bytes());
+              message.deviceProps = reader.bytes();
               continue;
             }
           }
@@ -19889,7 +19889,7 @@ export const ClientPayload_InteropData: MessageFns<ClientPayload_InteropData> =
                 break;
               }
 
-              message.token = Buffer.from(reader.bytes());
+              message.token = reader.bytes();
               continue;
             }
             case 3: {
@@ -20508,7 +20508,7 @@ export const ClientPayload_WebInfo_WebdPayload: MessageFns<ClientPayload_WebInfo
                 break;
               }
 
-              message.features = Buffer.from(reader.bytes());
+              message.features = reader.bytes();
               continue;
             }
           }
@@ -20854,7 +20854,7 @@ export const CompanionCommitment: MessageFns<CompanionCommitment> = {
               break;
             }
 
-            message.hash = Buffer.from(reader.bytes());
+            message.hash = reader.bytes();
             continue;
           }
         }
@@ -20917,7 +20917,7 @@ export const CompanionEphemeralIdentity: MessageFns<CompanionEphemeralIdentity> 
                 break;
               }
 
-              message.publicKey = Buffer.from(reader.bytes());
+              message.publicKey = reader.bytes();
               continue;
             }
             case 2: {
@@ -21006,7 +21006,7 @@ export const CompanionRecoverySession: MessageFns<CompanionRecoverySession> = {
               break;
             }
 
-            message.recoverySessionPubKey = Buffer.from(reader.bytes());
+            message.recoverySessionPubKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -21022,7 +21022,7 @@ export const CompanionRecoverySession: MessageFns<CompanionRecoverySession> = {
               break;
             }
 
-            message.primaryRecoveryPubKey = Buffer.from(reader.bytes());
+            message.primaryRecoveryPubKey = reader.bytes();
             continue;
           }
           case 4: {
@@ -21030,7 +21030,7 @@ export const CompanionRecoverySession: MessageFns<CompanionRecoverySession> = {
               break;
             }
 
-            message.primaryIdentityPubKey = Buffer.from(reader.bytes());
+            message.primaryIdentityPubKey = reader.bytes();
             continue;
           }
           case 5: {
@@ -21038,9 +21038,7 @@ export const CompanionRecoverySession: MessageFns<CompanionRecoverySession> = {
               break;
             }
 
-            message.originalCompanionIdentityPubKey = Buffer.from(
-              reader.bytes(),
-            );
+            message.originalCompanionIdentityPubKey = reader.bytes();
             continue;
           }
         }
@@ -21118,7 +21116,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.companionRecoverySession = Buffer.from(reader.bytes());
+              message.companionRecoverySession = reader.bytes();
               continue;
             }
             case 2: {
@@ -21126,7 +21124,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.sessionSignature = Buffer.from(reader.bytes());
+              message.sessionSignature = reader.bytes();
               continue;
             }
             case 3: {
@@ -21134,7 +21132,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.delegationSignature = Buffer.from(reader.bytes());
+              message.delegationSignature = reader.bytes();
               continue;
             }
             case 4: {
@@ -21142,7 +21140,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.companionRecoveryPubKey = Buffer.from(reader.bytes());
+              message.companionRecoveryPubKey = reader.bytes();
               continue;
             }
             case 5: {
@@ -21158,9 +21156,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.companionRecoveryKeyOriginalSig = Buffer.from(
-                reader.bytes(),
-              );
+              message.companionRecoveryKeyOriginalSig = reader.bytes();
               continue;
             }
             case 7: {
@@ -21168,7 +21164,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.companionRecoveryKeyNewSig = Buffer.from(reader.bytes());
+              message.companionRecoveryKeyNewSig = reader.bytes();
               continue;
             }
             case 8: {
@@ -21176,7 +21172,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.companionIdentityPubKey = Buffer.from(reader.bytes());
+              message.companionIdentityPubKey = reader.bytes();
               continue;
             }
             case 9: {
@@ -21184,7 +21180,7 @@ export const CompanionRecoverySessionSigned: MessageFns<CompanionRecoverySession
                 break;
               }
 
-              message.companionKemCiphertext = Buffer.from(reader.bytes());
+              message.companionKemCiphertext = reader.bytes();
               continue;
             }
           }
@@ -21700,7 +21696,7 @@ export const ContextInfo: MessageFns<ContextInfo> = {
               break;
             }
 
-            message.conversionData = Buffer.from(reader.bytes());
+            message.conversionData = reader.bytes();
             continue;
           }
           case 20: {
@@ -21767,7 +21763,7 @@ export const ContextInfo: MessageFns<ContextInfo> = {
               break;
             }
 
-            message.ephemeralSharedSecret = Buffer.from(reader.bytes());
+            message.ephemeralSharedSecret = reader.bytes();
             continue;
           }
           case 28: {
@@ -21983,7 +21979,7 @@ export const ContextInfo: MessageFns<ContextInfo> = {
               break;
             }
 
-            message.ctwaPayload = Buffer.from(reader.bytes());
+            message.ctwaPayload = reader.bytes();
             continue;
           }
           case 56: {
@@ -22288,7 +22284,7 @@ export const ContextInfo: MessageFns<ContextInfo> = {
               break;
             }
 
-            message.foaMutualsSignature = Buffer.from(reader.bytes());
+            message.foaMutualsSignature = reader.bytes();
             continue;
           }
           case 87: {
@@ -22374,7 +22370,7 @@ export const ContextInfo_AdReplyInfo: MessageFns<ContextInfo_AdReplyInfo> = {
               break;
             }
 
-            message.jpegThumbnail = Buffer.from(reader.bytes());
+            message.jpegThumbnail = reader.bytes();
             continue;
           }
           case 17: {
@@ -22495,7 +22491,7 @@ export const ContextInfo_BusinessInteractionPills: MessageFns<ContextInfo_Busine
                 break;
               }
 
-              message.signedPayload = Buffer.from(reader.bytes());
+              message.signedPayload = reader.bytes();
               continue;
             }
             case 5: {
@@ -23228,7 +23224,7 @@ export const ContextInfo_ExternalAdReplyInfo: MessageFns<ContextInfo_ExternalAdR
                 break;
               }
 
-              message.thumbnail = Buffer.from(reader.bytes());
+              message.thumbnail = reader.bytes();
               continue;
             }
             case 7: {
@@ -24514,7 +24510,7 @@ export const Conversation: MessageFns<Conversation> = {
               break;
             }
 
-            message.tcToken = Buffer.from(reader.bytes());
+            message.tcToken = reader.bytes();
             continue;
           }
           case 22: {
@@ -24530,7 +24526,7 @@ export const Conversation: MessageFns<Conversation> = {
               break;
             }
 
-            message.contactPrimaryIdentityKey = Buffer.from(reader.bytes());
+            message.contactPrimaryIdentityKey = reader.bytes();
             continue;
           }
           case 24: {
@@ -26334,7 +26330,7 @@ export const DeviceConsistencyCodeMessage: MessageFns<DeviceConsistencyCodeMessa
                 break;
               }
 
-              message.signature = Buffer.from(reader.bytes());
+              message.signature = reader.bytes();
               continue;
             }
           }
@@ -26422,7 +26418,7 @@ export const DeviceListMetadata: MessageFns<DeviceListMetadata> = {
               break;
             }
 
-            message.senderKeyHash = Buffer.from(reader.bytes());
+            message.senderKeyHash = reader.bytes();
             continue;
           }
           case 2: {
@@ -26478,7 +26474,7 @@ export const DeviceListMetadata: MessageFns<DeviceListMetadata> = {
               break;
             }
 
-            message.recipientKeyHash = Buffer.from(reader.bytes());
+            message.recipientKeyHash = reader.bytes();
             continue;
           }
           case 9: {
@@ -27539,7 +27535,7 @@ export const EmbeddedMusic: MessageFns<EmbeddedMusic> = {
               break;
             }
 
-            message.artworkSha256 = Buffer.from(reader.bytes());
+            message.artworkSha256 = reader.bytes();
             continue;
           }
           case 7: {
@@ -27547,7 +27543,7 @@ export const EmbeddedMusic: MessageFns<EmbeddedMusic> = {
               break;
             }
 
-            message.artworkEncSha256 = Buffer.from(reader.bytes());
+            message.artworkEncSha256 = reader.bytes();
             continue;
           }
           case 8: {
@@ -27563,7 +27559,7 @@ export const EmbeddedMusic: MessageFns<EmbeddedMusic> = {
               break;
             }
 
-            message.countryBlocklist = Buffer.from(reader.bytes());
+            message.countryBlocklist = reader.bytes();
             continue;
           }
           case 10: {
@@ -27579,7 +27575,7 @@ export const EmbeddedMusic: MessageFns<EmbeddedMusic> = {
               break;
             }
 
-            message.artworkMediaKey = Buffer.from(reader.bytes());
+            message.artworkMediaKey = reader.bytes();
             continue;
           }
           case 12: {
@@ -27659,7 +27655,7 @@ export const EncryptedPairingRequest: MessageFns<EncryptedPairingRequest> = {
               break;
             }
 
-            message.encryptedPayload = Buffer.from(reader.bytes());
+            message.encryptedPayload = reader.bytes();
             continue;
           }
           case 2: {
@@ -27667,7 +27663,7 @@ export const EncryptedPairingRequest: MessageFns<EncryptedPairingRequest> = {
               break;
             }
 
-            message.iv = Buffer.from(reader.bytes());
+            message.iv = reader.bytes();
             continue;
           }
         }
@@ -28105,7 +28101,7 @@ export const ExternalBlobReference: MessageFns<ExternalBlobReference> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -28137,7 +28133,7 @@ export const ExternalBlobReference: MessageFns<ExternalBlobReference> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 6: {
@@ -28145,7 +28141,7 @@ export const ExternalBlobReference: MessageFns<ExternalBlobReference> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
         }
@@ -29029,7 +29025,7 @@ export const GroupRootKey: MessageFns<GroupRootKey> = {
               break;
             }
 
-            message.rootKey = Buffer.from(reader.bytes());
+            message.rootKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -29223,7 +29219,7 @@ export const GroupRootKeyShareEntry: MessageFns<GroupRootKeyShareEntry> = {
               break;
             }
 
-            message.groupRootKey = Buffer.from(reader.bytes());
+            message.groupRootKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -29395,7 +29391,7 @@ export const HandshakeMessage_ClientFinish: MessageFns<HandshakeMessage_ClientFi
                 break;
               }
 
-              message.static = Buffer.from(reader.bytes());
+              message.static = reader.bytes();
               continue;
             }
             case 2: {
@@ -29403,7 +29399,7 @@ export const HandshakeMessage_ClientFinish: MessageFns<HandshakeMessage_ClientFi
                 break;
               }
 
-              message.payload = Buffer.from(reader.bytes());
+              message.payload = reader.bytes();
               continue;
             }
             case 3: {
@@ -29411,7 +29407,7 @@ export const HandshakeMessage_ClientFinish: MessageFns<HandshakeMessage_ClientFi
                 break;
               }
 
-              message.extendedCiphertext = Buffer.from(reader.bytes());
+              message.extendedCiphertext = reader.bytes();
               continue;
             }
             case 4: {
@@ -29419,7 +29415,7 @@ export const HandshakeMessage_ClientFinish: MessageFns<HandshakeMessage_ClientFi
                 break;
               }
 
-              message.paddedBytes = Buffer.from(reader.bytes());
+              message.paddedBytes = reader.bytes();
               continue;
             }
             case 5: {
@@ -29508,7 +29504,7 @@ export const HandshakeMessage_ClientHello: MessageFns<HandshakeMessage_ClientHel
                 break;
               }
 
-              message.ephemeral = Buffer.from(reader.bytes());
+              message.ephemeral = reader.bytes();
               continue;
             }
             case 2: {
@@ -29516,7 +29512,7 @@ export const HandshakeMessage_ClientHello: MessageFns<HandshakeMessage_ClientHel
                 break;
               }
 
-              message.static = Buffer.from(reader.bytes());
+              message.static = reader.bytes();
               continue;
             }
             case 3: {
@@ -29524,7 +29520,7 @@ export const HandshakeMessage_ClientHello: MessageFns<HandshakeMessage_ClientHel
                 break;
               }
 
-              message.payload = Buffer.from(reader.bytes());
+              message.payload = reader.bytes();
               continue;
             }
             case 4: {
@@ -29540,7 +29536,7 @@ export const HandshakeMessage_ClientHello: MessageFns<HandshakeMessage_ClientHel
                 break;
               }
 
-              message.extendedCiphertext = Buffer.from(reader.bytes());
+              message.extendedCiphertext = reader.bytes();
               continue;
             }
             case 6: {
@@ -29548,7 +29544,7 @@ export const HandshakeMessage_ClientHello: MessageFns<HandshakeMessage_ClientHel
                 break;
               }
 
-              message.paddedBytes = Buffer.from(reader.bytes());
+              message.paddedBytes = reader.bytes();
               continue;
             }
             case 7: {
@@ -29580,7 +29576,7 @@ export const HandshakeMessage_ClientHello: MessageFns<HandshakeMessage_ClientHel
                 break;
               }
 
-              message.extendedEphemeral = Buffer.from(reader.bytes());
+              message.extendedEphemeral = reader.bytes();
               continue;
             }
           }
@@ -29649,7 +29645,7 @@ export const HandshakeMessage_ServerHello: MessageFns<HandshakeMessage_ServerHel
                 break;
               }
 
-              message.ephemeral = Buffer.from(reader.bytes());
+              message.ephemeral = reader.bytes();
               continue;
             }
             case 2: {
@@ -29657,7 +29653,7 @@ export const HandshakeMessage_ServerHello: MessageFns<HandshakeMessage_ServerHel
                 break;
               }
 
-              message.static = Buffer.from(reader.bytes());
+              message.static = reader.bytes();
               continue;
             }
             case 3: {
@@ -29665,7 +29661,7 @@ export const HandshakeMessage_ServerHello: MessageFns<HandshakeMessage_ServerHel
                 break;
               }
 
-              message.payload = Buffer.from(reader.bytes());
+              message.payload = reader.bytes();
               continue;
             }
             case 4: {
@@ -29673,7 +29669,7 @@ export const HandshakeMessage_ServerHello: MessageFns<HandshakeMessage_ServerHel
                 break;
               }
 
-              message.extendedStatic = Buffer.from(reader.bytes());
+              message.extendedStatic = reader.bytes();
               continue;
             }
             case 5: {
@@ -29681,7 +29677,7 @@ export const HandshakeMessage_ServerHello: MessageFns<HandshakeMessage_ServerHel
                 break;
               }
 
-              message.paddingBytes = Buffer.from(reader.bytes());
+              message.paddingBytes = reader.bytes();
               continue;
             }
             case 6: {
@@ -29689,7 +29685,7 @@ export const HandshakeMessage_ServerHello: MessageFns<HandshakeMessage_ServerHel
                 break;
               }
 
-              message.extendedCiphertext = Buffer.from(reader.bytes());
+              message.extendedCiphertext = reader.bytes();
               continue;
             }
           }
@@ -29745,7 +29741,7 @@ export const HatchMetadataSync: MessageFns<HatchMetadataSync> = {
               break;
             }
 
-            message.data = Buffer.from(reader.bytes());
+            message.data = reader.bytes();
             continue;
           }
           case 2: {
@@ -30007,7 +30003,7 @@ export const HistorySync: MessageFns<HistorySync> = {
               break;
             }
 
-            message.threadIdUserSecret = Buffer.from(reader.bytes());
+            message.threadIdUserSecret = reader.bytes();
             continue;
           }
           case 10: {
@@ -30095,9 +30091,7 @@ export const HistorySync: MessageFns<HistorySync> = {
               break;
             }
 
-            message.shareableChatIdentifierEncryptionKey = Buffer.from(
-              reader.bytes(),
-            );
+            message.shareableChatIdentifierEncryptionKey = reader.bytes();
             continue;
           }
           case 18: {
@@ -30119,7 +30113,7 @@ export const HistorySync: MessageFns<HistorySync> = {
               break;
             }
 
-            message.nctSalt = Buffer.from(reader.bytes());
+            message.nctSalt = reader.bytes();
             continue;
           }
           case 20: {
@@ -30180,7 +30174,7 @@ export const HistorySync: MessageFns<HistorySync> = {
               break;
             }
 
-            message.spieKey = Buffer.from(reader.bytes());
+            message.spieKey = reader.bytes();
             continue;
           }
         }
@@ -30621,7 +30615,7 @@ export const IdentityKeyPairStructure: MessageFns<IdentityKeyPairStructure> = {
               break;
             }
 
-            message.publicKey = Buffer.from(reader.bytes());
+            message.publicKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -30629,7 +30623,7 @@ export const IdentityKeyPairStructure: MessageFns<IdentityKeyPairStructure> = {
               break;
             }
 
-            message.privateKey = Buffer.from(reader.bytes());
+            message.privateKey = reader.bytes();
             continue;
           }
         }
@@ -31710,7 +31704,7 @@ export const KeyExchangeMessage: MessageFns<KeyExchangeMessage> = {
               break;
             }
 
-            message.baseKey = Buffer.from(reader.bytes());
+            message.baseKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -31718,7 +31712,7 @@ export const KeyExchangeMessage: MessageFns<KeyExchangeMessage> = {
               break;
             }
 
-            message.ratchetKey = Buffer.from(reader.bytes());
+            message.ratchetKey = reader.bytes();
             continue;
           }
           case 4: {
@@ -31726,7 +31720,7 @@ export const KeyExchangeMessage: MessageFns<KeyExchangeMessage> = {
               break;
             }
 
-            message.identityKey = Buffer.from(reader.bytes());
+            message.identityKey = reader.bytes();
             continue;
           }
           case 5: {
@@ -31734,7 +31728,7 @@ export const KeyExchangeMessage: MessageFns<KeyExchangeMessage> = {
               break;
             }
 
-            message.baseKeySignature = Buffer.from(reader.bytes());
+            message.baseKeySignature = reader.bytes();
             continue;
           }
         }
@@ -31784,7 +31778,7 @@ export const KeyId: MessageFns<KeyId> = {
               break;
             }
 
-            message.id = Buffer.from(reader.bytes());
+            message.id = reader.bytes();
             continue;
           }
         }
@@ -31838,7 +31832,7 @@ export const LIDMigrationMappingSyncMessage: MessageFns<LIDMigrationMappingSyncM
                 break;
               }
 
-              message.encodedMappingPayload = Buffer.from(reader.bytes());
+              message.encodedMappingPayload = reader.bytes();
               continue;
             }
           }
@@ -32249,7 +32243,7 @@ export const MediaDomainInfo: MessageFns<MediaDomainInfo> = {
               break;
             }
 
-            message.e2EeMediaKey = Buffer.from(reader.bytes());
+            message.e2EeMediaKey = reader.bytes();
             continue;
           }
         }
@@ -32316,7 +32310,7 @@ export const MediaNotifyMessage: MessageFns<MediaNotifyMessage> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 3: {
@@ -32410,7 +32404,7 @@ export const MediaRetryNotification: MessageFns<MediaRetryNotification> = {
               break;
             }
 
-            message.messageSecret = Buffer.from(reader.bytes());
+            message.messageSecret = reader.bytes();
             continue;
           }
         }
@@ -32558,7 +32552,7 @@ export const MembershipFormKeyFingerprintVerification: MessageFns<MembershipForm
                 break;
               }
 
-              message.keyFingerprint = Buffer.from(reader.bytes());
+              message.keyFingerprint = reader.bytes();
               continue;
             }
           }
@@ -34885,7 +34879,7 @@ export const Message_AppStateSyncKeyData: MessageFns<Message_AppStateSyncKeyData
                 break;
               }
 
-              message.keyData = Buffer.from(reader.bytes());
+              message.keyData = reader.bytes();
               continue;
             }
             case 2: {
@@ -35057,7 +35051,7 @@ export const Message_AppStateSyncKeyId: MessageFns<Message_AppStateSyncKeyId> =
                 break;
               }
 
-              message.keyId = Buffer.from(reader.bytes());
+              message.keyId = reader.bytes();
               continue;
             }
           }
@@ -35304,7 +35298,7 @@ export const Message_AudioMessage: MessageFns<Message_AudioMessage> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 4: {
@@ -35336,7 +35330,7 @@ export const Message_AudioMessage: MessageFns<Message_AudioMessage> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 8: {
@@ -35344,7 +35338,7 @@ export const Message_AudioMessage: MessageFns<Message_AudioMessage> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 9: {
@@ -35376,7 +35370,7 @@ export const Message_AudioMessage: MessageFns<Message_AudioMessage> = {
               break;
             }
 
-            message.streamingSidecar = Buffer.from(reader.bytes());
+            message.streamingSidecar = reader.bytes();
             continue;
           }
           case 19: {
@@ -35384,7 +35378,7 @@ export const Message_AudioMessage: MessageFns<Message_AudioMessage> = {
               break;
             }
 
-            message.waveform = Buffer.from(reader.bytes());
+            message.waveform = reader.bytes();
             continue;
           }
           case 20: {
@@ -35494,7 +35488,7 @@ export const Message_BCallMessage: MessageFns<Message_BCallMessage> = {
               break;
             }
 
-            message.masterKey = Buffer.from(reader.bytes());
+            message.masterKey = reader.bytes();
             continue;
           }
           case 4: {
@@ -36188,7 +36182,7 @@ export const Message_Call: MessageFns<Message_Call> = {
               break;
             }
 
-            message.callKey = Buffer.from(reader.bytes());
+            message.callKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -36204,7 +36198,7 @@ export const Message_Call: MessageFns<Message_Call> = {
               break;
             }
 
-            message.conversionData = Buffer.from(reader.bytes());
+            message.conversionData = reader.bytes();
             continue;
           }
           case 4: {
@@ -36228,7 +36222,7 @@ export const Message_Call: MessageFns<Message_Call> = {
               break;
             }
 
-            message.ctwaPayload = Buffer.from(reader.bytes());
+            message.ctwaPayload = reader.bytes();
             continue;
           }
           case 7: {
@@ -36799,7 +36793,7 @@ export const Message_ChatCustomImageWallpaper: MessageFns<Message_ChatCustomImag
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 3: {
@@ -36807,7 +36801,7 @@ export const Message_ChatCustomImageWallpaper: MessageFns<Message_ChatCustomImag
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 4: {
@@ -36815,7 +36809,7 @@ export const Message_ChatCustomImageWallpaper: MessageFns<Message_ChatCustomImag
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 5: {
@@ -37635,7 +37629,7 @@ export const Message_CompanionRecoveryKeyDistribution: MessageFns<Message_Compan
                 break;
               }
 
-              message.primaryRecoveryPubKey = Buffer.from(reader.bytes());
+              message.primaryRecoveryPubKey = reader.bytes();
               continue;
             }
             case 2: {
@@ -37651,7 +37645,7 @@ export const Message_CompanionRecoveryKeyDistribution: MessageFns<Message_Compan
                 break;
               }
 
-              message.primaryRecoveryKemPubKey = Buffer.from(reader.bytes());
+              message.primaryRecoveryKemPubKey = reader.bytes();
               continue;
             }
           }
@@ -37714,7 +37708,7 @@ export const Message_ConditionalRevealMessage: MessageFns<Message_ConditionalRev
                 break;
               }
 
-              message.encPayload = Buffer.from(reader.bytes());
+              message.encPayload = reader.bytes();
               continue;
             }
             case 2: {
@@ -37722,7 +37716,7 @@ export const Message_ConditionalRevealMessage: MessageFns<Message_ConditionalRev
                 break;
               }
 
-              message.encIv = Buffer.from(reader.bytes());
+              message.encIv = reader.bytes();
               continue;
             }
             case 3: {
@@ -38181,7 +38175,7 @@ export const Message_DocumentMessage: MessageFns<Message_DocumentMessage> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 5: {
@@ -38205,7 +38199,7 @@ export const Message_DocumentMessage: MessageFns<Message_DocumentMessage> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 8: {
@@ -38221,7 +38215,7 @@ export const Message_DocumentMessage: MessageFns<Message_DocumentMessage> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 10: {
@@ -38261,7 +38255,7 @@ export const Message_DocumentMessage: MessageFns<Message_DocumentMessage> = {
               break;
             }
 
-            message.thumbnailSha256 = Buffer.from(reader.bytes());
+            message.thumbnailSha256 = reader.bytes();
             continue;
           }
           case 15: {
@@ -38269,7 +38263,7 @@ export const Message_DocumentMessage: MessageFns<Message_DocumentMessage> = {
               break;
             }
 
-            message.thumbnailEncSha256 = Buffer.from(reader.bytes());
+            message.thumbnailEncSha256 = reader.bytes();
             continue;
           }
           case 16: {
@@ -38277,7 +38271,7 @@ export const Message_DocumentMessage: MessageFns<Message_DocumentMessage> = {
               break;
             }
 
-            message.jpegThumbnail = Buffer.from(reader.bytes());
+            message.jpegThumbnail = reader.bytes();
             continue;
           }
           case 17: {
@@ -38399,7 +38393,7 @@ export const Message_EncCommentMessage: MessageFns<Message_EncCommentMessage> =
                 break;
               }
 
-              message.encPayload = Buffer.from(reader.bytes());
+              message.encPayload = reader.bytes();
               continue;
             }
             case 3: {
@@ -38407,7 +38401,7 @@ export const Message_EncCommentMessage: MessageFns<Message_EncCommentMessage> =
                 break;
               }
 
-              message.encIv = Buffer.from(reader.bytes());
+              message.encIv = reader.bytes();
               continue;
             }
           }
@@ -38481,7 +38475,7 @@ export const Message_EncEventResponseMessage: MessageFns<Message_EncEventRespons
                 break;
               }
 
-              message.encPayload = Buffer.from(reader.bytes());
+              message.encPayload = reader.bytes();
               continue;
             }
             case 3: {
@@ -38489,7 +38483,7 @@ export const Message_EncEventResponseMessage: MessageFns<Message_EncEventRespons
                 break;
               }
 
-              message.encIv = Buffer.from(reader.bytes());
+              message.encIv = reader.bytes();
               continue;
             }
           }
@@ -38563,7 +38557,7 @@ export const Message_EncReactionMessage: MessageFns<Message_EncReactionMessage> 
                 break;
               }
 
-              message.encPayload = Buffer.from(reader.bytes());
+              message.encPayload = reader.bytes();
               continue;
             }
             case 3: {
@@ -38571,7 +38565,7 @@ export const Message_EncReactionMessage: MessageFns<Message_EncReactionMessage> 
                 break;
               }
 
-              message.encIv = Buffer.from(reader.bytes());
+              message.encIv = reader.bytes();
               continue;
             }
           }
@@ -38688,7 +38682,7 @@ export const Message_EventInviteMessage: MessageFns<Message_EventInviteMessage> 
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 5: {
@@ -39250,7 +39244,7 @@ export const Message_ExtendedTextMessage: MessageFns<Message_ExtendedTextMessage
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 17: {
@@ -39282,7 +39276,7 @@ export const Message_ExtendedTextMessage: MessageFns<Message_ExtendedTextMessage
                 break;
               }
 
-              message.thumbnailSha256 = Buffer.from(reader.bytes());
+              message.thumbnailSha256 = reader.bytes();
               continue;
             }
             case 21: {
@@ -39290,7 +39284,7 @@ export const Message_ExtendedTextMessage: MessageFns<Message_ExtendedTextMessage
                 break;
               }
 
-              message.thumbnailEncSha256 = Buffer.from(reader.bytes());
+              message.thumbnailEncSha256 = reader.bytes();
               continue;
             }
             case 22: {
@@ -39298,7 +39292,7 @@ export const Message_ExtendedTextMessage: MessageFns<Message_ExtendedTextMessage
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 23: {
@@ -39346,9 +39340,7 @@ export const Message_ExtendedTextMessage: MessageFns<Message_ExtendedTextMessage
                 break;
               }
 
-              message.inviteLinkParentGroupThumbnailV2 = Buffer.from(
-                reader.bytes(),
-              );
+              message.inviteLinkParentGroupThumbnailV2 = reader.bytes();
               continue;
             }
             case 29: {
@@ -39603,7 +39595,7 @@ export const Message_FullHistorySyncOnDemandRequestMetadata: MessageFns<Message_
                 break;
               }
 
-              message.opaqueClientData = Buffer.from(reader.bytes());
+              message.opaqueClientData = reader.bytes();
               continue;
             }
             case 4: {
@@ -39778,7 +39770,7 @@ export const Message_GroupInviteMessage: MessageFns<Message_GroupInviteMessage> 
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 6: {
@@ -40454,7 +40446,7 @@ export const Message_HistoryShareMessageEntry: MessageFns<Message_HistoryShareMe
                 break;
               }
 
-              message.messageSecretProof = Buffer.from(reader.bytes());
+              message.messageSecretProof = reader.bytes();
               continue;
             }
           }
@@ -40612,7 +40604,7 @@ export const Message_HistorySyncNotification: MessageFns<Message_HistorySyncNoti
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 2: {
@@ -40628,7 +40620,7 @@ export const Message_HistorySyncNotification: MessageFns<Message_HistorySyncNoti
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -40636,7 +40628,7 @@ export const Message_HistorySyncNotification: MessageFns<Message_HistorySyncNoti
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 5: {
@@ -40692,9 +40684,7 @@ export const Message_HistorySyncNotification: MessageFns<Message_HistorySyncNoti
                 break;
               }
 
-              message.initialHistBootstrapInlinePayload = Buffer.from(
-                reader.bytes(),
-              );
+              message.initialHistBootstrapInlinePayload = reader.bytes();
               continue;
             }
             case 12: {
@@ -40907,7 +40897,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 5: {
@@ -40939,7 +40929,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 9: {
@@ -40947,7 +40937,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 10: {
@@ -40985,7 +40975,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.jpegThumbnail = Buffer.from(reader.bytes());
+            message.jpegThumbnail = reader.bytes();
             continue;
           }
           case 17: {
@@ -41001,7 +40991,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.firstScanSidecar = Buffer.from(reader.bytes());
+            message.firstScanSidecar = reader.bytes();
             continue;
           }
           case 19: {
@@ -41025,7 +41015,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.scansSidecar = Buffer.from(reader.bytes());
+            message.scansSidecar = reader.bytes();
             continue;
           }
           case 22: {
@@ -41057,7 +41047,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.midQualityFileSha256 = Buffer.from(reader.bytes());
+            message.midQualityFileSha256 = reader.bytes();
             continue;
           }
           case 24: {
@@ -41065,7 +41055,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.midQualityFileEncSha256 = Buffer.from(reader.bytes());
+            message.midQualityFileEncSha256 = reader.bytes();
             continue;
           }
           case 25: {
@@ -41089,7 +41079,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.thumbnailSha256 = Buffer.from(reader.bytes());
+            message.thumbnailSha256 = reader.bytes();
             continue;
           }
           case 28: {
@@ -41097,7 +41087,7 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
               break;
             }
 
-            message.thumbnailEncSha256 = Buffer.from(reader.bytes());
+            message.thumbnailEncSha256 = reader.bytes();
             continue;
           }
           case 29: {
@@ -41971,7 +41961,7 @@ export const Message_InteractiveMessage_Header: MessageFns<Message_InteractiveMe
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 7: {
@@ -42584,7 +42574,7 @@ export const Message_InvoiceMessage: MessageFns<Message_InvoiceMessage> = {
               break;
             }
 
-            message.attachmentMediaKey = Buffer.from(reader.bytes());
+            message.attachmentMediaKey = reader.bytes();
             continue;
           }
           case 6: {
@@ -42600,7 +42590,7 @@ export const Message_InvoiceMessage: MessageFns<Message_InvoiceMessage> = {
               break;
             }
 
-            message.attachmentFileSha256 = Buffer.from(reader.bytes());
+            message.attachmentFileSha256 = reader.bytes();
             continue;
           }
           case 8: {
@@ -42608,7 +42598,7 @@ export const Message_InvoiceMessage: MessageFns<Message_InvoiceMessage> = {
               break;
             }
 
-            message.attachmentFileEncSha256 = Buffer.from(reader.bytes());
+            message.attachmentFileEncSha256 = reader.bytes();
             continue;
           }
           case 9: {
@@ -42624,7 +42614,7 @@ export const Message_InvoiceMessage: MessageFns<Message_InvoiceMessage> = {
               break;
             }
 
-            message.attachmentJpegThumbnail = Buffer.from(reader.bytes());
+            message.attachmentJpegThumbnail = reader.bytes();
             continue;
           }
         }
@@ -43138,7 +43128,7 @@ export const Message_ListMessage_ProductListHeaderImage: MessageFns<Message_List
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
           }
@@ -43779,7 +43769,7 @@ export const Message_LiveLocationMessage: MessageFns<Message_LiveLocationMessage
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 17: {
@@ -43953,7 +43943,7 @@ export const Message_LocationMessage: MessageFns<Message_LocationMessage> = {
               break;
             }
 
-            message.jpegThumbnail = Buffer.from(reader.bytes());
+            message.jpegThumbnail = reader.bytes();
             continue;
           }
           case 17: {
@@ -44041,7 +44031,7 @@ export const Message_MMSThumbnailMetadata: MessageFns<Message_MMSThumbnailMetada
                 break;
               }
 
-              message.thumbnailSha256 = Buffer.from(reader.bytes());
+              message.thumbnailSha256 = reader.bytes();
               continue;
             }
             case 3: {
@@ -44049,7 +44039,7 @@ export const Message_MMSThumbnailMetadata: MessageFns<Message_MMSThumbnailMetada
                 break;
               }
 
-              message.thumbnailEncSha256 = Buffer.from(reader.bytes());
+              message.thumbnailEncSha256 = reader.bytes();
               continue;
             }
             case 4: {
@@ -44057,7 +44047,7 @@ export const Message_MMSThumbnailMetadata: MessageFns<Message_MMSThumbnailMetada
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 5: {
@@ -44160,7 +44150,7 @@ export const Message_MarkAsVerifiedAction: MessageFns<Message_MarkAsVerifiedActi
                 break;
               }
 
-              message.verifiedIdentityKey = Buffer.from(reader.bytes());
+              message.verifiedIdentityKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -44257,7 +44247,7 @@ export const Message_MessageHistoryBundle: MessageFns<Message_MessageHistoryBund
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 3: {
@@ -44265,7 +44255,7 @@ export const Message_MessageHistoryBundle: MessageFns<Message_MessageHistoryBund
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -44273,7 +44263,7 @@ export const Message_MessageHistoryBundle: MessageFns<Message_MessageHistoryBund
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 5: {
@@ -44998,7 +44988,7 @@ export const Message_NewsletterAdminInviteMessage: MessageFns<Message_Newsletter
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 4: {
@@ -45107,7 +45097,7 @@ export const Message_NewsletterFollowerInviteMessage: MessageFns<Message_Newslet
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
             case 4: {
@@ -45229,7 +45219,7 @@ export const Message_OrderMessage: MessageFns<Message_OrderMessage> = {
               break;
             }
 
-            message.thumbnail = Buffer.from(reader.bytes());
+            message.thumbnail = reader.bytes();
             continue;
           }
           case 3: {
@@ -48110,7 +48100,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 6: {
@@ -48118,7 +48108,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 7: {
@@ -48126,7 +48116,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 8: {
@@ -48428,7 +48418,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.thumbData = Buffer.from(reader.bytes());
+              message.thumbData = reader.bytes();
               continue;
             }
             case 6: {
@@ -48565,7 +48555,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 5: {
@@ -48743,7 +48733,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.webMessageInfoBytes = Buffer.from(reader.bytes());
+              message.webMessageInfoBytes = reader.bytes();
               continue;
             }
           }
@@ -48801,7 +48791,7 @@ export const Message_PeerDataOperationRequestResponseMessage_PeerDataOperationRe
                 break;
               }
 
-              message.collectionSnapshot = Buffer.from(reader.bytes());
+              message.collectionSnapshot = reader.bytes();
               continue;
             }
             case 2: {
@@ -49196,7 +49186,7 @@ export const Message_PollCreationMessage: MessageFns<Message_PollCreationMessage
                 break;
               }
 
-              message.encKey = Buffer.from(reader.bytes());
+              message.encKey = reader.bytes();
               continue;
             }
             case 2: {
@@ -49428,7 +49418,7 @@ export const Message_PollEncValue: MessageFns<Message_PollEncValue> = {
               break;
             }
 
-            message.encPayload = Buffer.from(reader.bytes());
+            message.encPayload = reader.bytes();
             continue;
           }
           case 2: {
@@ -49436,7 +49426,7 @@ export const Message_PollEncValue: MessageFns<Message_PollEncValue> = {
               break;
             }
 
-            message.encIv = Buffer.from(reader.bytes());
+            message.encIv = reader.bytes();
             continue;
           }
         }
@@ -49767,7 +49757,7 @@ export const Message_PollUpdateMessageMetadata: MessageFns<Message_PollUpdateMes
                 break;
               }
 
-              message.pollNameHash = Buffer.from(reader.bytes());
+              message.pollNameHash = reader.bytes();
               continue;
             }
             case 2: {
@@ -49836,7 +49826,7 @@ export const Message_PollVoteMessage: MessageFns<Message_PollVoteMessage> = {
             if (message.selectedOptions === undefined) {
               message.selectedOptions = [];
             }
-            const el = Buffer.from(reader.bytes());
+            const el = reader.bytes();
             if (el !== undefined) {
               message.selectedOptions!.push(el);
             }
@@ -50685,7 +50675,7 @@ export const Message_ProtocolMessage: MessageFns<Message_ProtocolMessage> = {
               break;
             }
 
-            message.aiPsiMetadata = Buffer.from(reader.bytes());
+            message.aiPsiMetadata = reader.bytes();
             continue;
           }
           case 26: {
@@ -51713,7 +51703,7 @@ export const Message_SecretEncryptedMessage: MessageFns<Message_SecretEncryptedM
                 break;
               }
 
-              message.encPayload = Buffer.from(reader.bytes());
+              message.encPayload = reader.bytes();
               continue;
             }
             case 3: {
@@ -51721,7 +51711,7 @@ export const Message_SecretEncryptedMessage: MessageFns<Message_SecretEncryptedM
                 break;
               }
 
-              message.encIv = Buffer.from(reader.bytes());
+              message.encIv = reader.bytes();
               continue;
             }
             case 4: {
@@ -51912,9 +51902,7 @@ export const Message_SenderKeyDistributionMessage: MessageFns<Message_SenderKeyD
                 break;
               }
 
-              message.axolotlSenderKeyDistributionMessage = Buffer.from(
-                reader.bytes(),
-              );
+              message.axolotlSenderKeyDistributionMessage = reader.bytes();
               continue;
             }
           }
@@ -51990,7 +51978,7 @@ export const Message_SharedDeviceContactHashKey: MessageFns<Message_SharedDevice
                 break;
               }
 
-              message.keyData = Buffer.from(reader.bytes());
+              message.keyData = reader.bytes();
               continue;
             }
           }
@@ -52682,7 +52670,7 @@ export const Message_StatusQuotedMessage: MessageFns<Message_StatusQuotedMessage
                 break;
               }
 
-              message.thumbnail = Buffer.from(reader.bytes());
+              message.thumbnail = reader.bytes();
               continue;
             }
             case 4: {
@@ -52899,7 +52887,7 @@ export const Message_StickerMessage: MessageFns<Message_StickerMessage> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 3: {
@@ -52907,7 +52895,7 @@ export const Message_StickerMessage: MessageFns<Message_StickerMessage> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 4: {
@@ -52915,7 +52903,7 @@ export const Message_StickerMessage: MessageFns<Message_StickerMessage> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 5: {
@@ -52979,7 +52967,7 @@ export const Message_StickerMessage: MessageFns<Message_StickerMessage> = {
               break;
             }
 
-            message.firstFrameSidecar = Buffer.from(reader.bytes());
+            message.firstFrameSidecar = reader.bytes();
             continue;
           }
           case 13: {
@@ -52995,7 +52983,7 @@ export const Message_StickerMessage: MessageFns<Message_StickerMessage> = {
               break;
             }
 
-            message.pngThumbnail = Buffer.from(reader.bytes());
+            message.pngThumbnail = reader.bytes();
             continue;
           }
           case 17: {
@@ -53244,7 +53232,7 @@ export const Message_StickerPackMessage: MessageFns<Message_StickerPackMessage> 
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 7: {
@@ -53252,7 +53240,7 @@ export const Message_StickerPackMessage: MessageFns<Message_StickerPackMessage> 
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 8: {
@@ -53260,7 +53248,7 @@ export const Message_StickerPackMessage: MessageFns<Message_StickerPackMessage> 
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 9: {
@@ -53324,7 +53312,7 @@ export const Message_StickerPackMessage: MessageFns<Message_StickerPackMessage> 
                 break;
               }
 
-              message.thumbnailSha256 = Buffer.from(reader.bytes());
+              message.thumbnailSha256 = reader.bytes();
               continue;
             }
             case 17: {
@@ -53332,7 +53320,7 @@ export const Message_StickerPackMessage: MessageFns<Message_StickerPackMessage> 
                 break;
               }
 
-              message.thumbnailEncSha256 = Buffer.from(reader.bytes());
+              message.thumbnailEncSha256 = reader.bytes();
               continue;
             }
             case 18: {
@@ -53588,7 +53576,7 @@ export const Message_StickerPackMessage_Sticker_Audio: MessageFns<Message_Sticke
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 3: {
@@ -53604,7 +53592,7 @@ export const Message_StickerPackMessage_Sticker_Audio: MessageFns<Message_Sticke
                 break;
               }
 
-              message.waveform = Buffer.from(reader.bytes());
+              message.waveform = reader.bytes();
               continue;
             }
           }
@@ -54607,7 +54595,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 4: {
@@ -54631,7 +54619,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 7: {
@@ -54671,7 +54659,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 12: {
@@ -54709,7 +54697,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.jpegThumbnail = Buffer.from(reader.bytes());
+            message.jpegThumbnail = reader.bytes();
             continue;
           }
           case 17: {
@@ -54725,7 +54713,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.streamingSidecar = Buffer.from(reader.bytes());
+            message.streamingSidecar = reader.bytes();
             continue;
           }
           case 19: {
@@ -54757,7 +54745,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.thumbnailSha256 = Buffer.from(reader.bytes());
+            message.thumbnailSha256 = reader.bytes();
             continue;
           }
           case 23: {
@@ -54765,7 +54753,7 @@ export const Message_VideoMessage: MessageFns<Message_VideoMessage> = {
               break;
             }
 
-            message.thumbnailEncSha256 = Buffer.from(reader.bytes());
+            message.thumbnailEncSha256 = reader.bytes();
             continue;
           }
           case 24: {
@@ -54933,7 +54921,7 @@ export const Message_VpcRequestMessage: MessageFns<Message_VpcRequestMessage> =
                 break;
               }
 
-              message.token = Buffer.from(reader.bytes());
+              message.token = reader.bytes();
               continue;
             }
           }
@@ -55378,7 +55366,7 @@ export const MessageContextInfo: MessageFns<MessageContextInfo> = {
               break;
             }
 
-            message.messageSecret = Buffer.from(reader.bytes());
+            message.messageSecret = reader.bytes();
             continue;
           }
           case 4: {
@@ -55386,7 +55374,7 @@ export const MessageContextInfo: MessageFns<MessageContextInfo> = {
               break;
             }
 
-            message.paddingBytes = Buffer.from(reader.bytes());
+            message.paddingBytes = reader.bytes();
             continue;
           }
           case 5: {
@@ -55402,7 +55390,7 @@ export const MessageContextInfo: MessageFns<MessageContextInfo> = {
               break;
             }
 
-            message.botMessageSecret = Buffer.from(reader.bytes());
+            message.botMessageSecret = reader.bytes();
             continue;
           }
           case 7: {
@@ -55502,7 +55490,7 @@ export const MessageContextInfo: MessageFns<MessageContextInfo> = {
               break;
             }
 
-            message.teeBotMetadata = Buffer.from(reader.bytes());
+            message.teeBotMetadata = reader.bytes();
             continue;
           }
           case 18: {
@@ -55521,7 +55509,7 @@ export const MessageContextInfo: MessageFns<MessageContextInfo> = {
               break;
             }
 
-            message.associatedPrimaryIdentityKey = Buffer.from(reader.bytes());
+            message.associatedPrimaryIdentityKey = reader.bytes();
             continue;
           }
           case 20: {
@@ -55698,7 +55686,7 @@ export const MessageSecretMessage: MessageFns<MessageSecretMessage> = {
               break;
             }
 
-            message.encIv = Buffer.from(reader.bytes());
+            message.encIv = reader.bytes();
             continue;
           }
           case 3: {
@@ -55706,7 +55694,7 @@ export const MessageSecretMessage: MessageFns<MessageSecretMessage> = {
               break;
             }
 
-            message.encPayload = Buffer.from(reader.bytes());
+            message.encPayload = reader.bytes();
             continue;
           }
         }
@@ -56122,7 +56110,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.futureproofBuffer = Buffer.from(reader.bytes());
+            message.futureproofBuffer = reader.bytes();
             continue;
           }
           case 15: {
@@ -56176,7 +56164,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.messageSecret = Buffer.from(reader.bytes());
+            message.messageSecret = reader.bytes();
             continue;
           }
           case 51: {
@@ -56267,7 +56255,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.encReactionEncPayload = Buffer.from(reader.bytes());
+            message.encReactionEncPayload = reader.bytes();
             continue;
           }
           case 27: {
@@ -56275,7 +56263,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.encReactionEncIv = Buffer.from(reader.bytes());
+            message.encReactionEncIv = reader.bytes();
             continue;
           }
           case 29: {
@@ -56283,7 +56271,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.botMessageSecret = Buffer.from(reader.bytes());
+            message.botMessageSecret = reader.bytes();
             continue;
           }
           case 30: {
@@ -56299,7 +56287,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.encPayload = Buffer.from(reader.bytes());
+            message.encPayload = reader.bytes();
             continue;
           }
           case 32: {
@@ -56307,7 +56295,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.encIv = Buffer.from(reader.bytes());
+            message.encIv = reader.bytes();
             continue;
           }
           case 33: {
@@ -56390,7 +56378,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.plainProtobufBytes = Buffer.from(reader.bytes());
+            message.plainProtobufBytes = reader.bytes();
             continue;
           }
           case 48: {
@@ -56478,9 +56466,7 @@ export const MsgOpaqueData: MessageFns<MsgOpaqueData> = {
               break;
             }
 
-            message.sharableEventInviteJpegThumbnail = Buffer.from(
-              reader.bytes(),
-            );
+            message.sharableEventInviteJpegThumbnail = reader.bytes();
             continue;
           }
           case 60: {
@@ -56692,7 +56678,7 @@ export const MsgOpaqueData_EventLocation: MessageFns<MsgOpaqueData_EventLocation
                 break;
               }
 
-              message.jpegThumbnail = Buffer.from(reader.bytes());
+              message.jpegThumbnail = reader.bytes();
               continue;
             }
           }
@@ -56887,7 +56873,7 @@ export const MsgOpaqueData_MusicData: MessageFns<MsgOpaqueData_MusicData> = {
               break;
             }
 
-            message.countryBlocklist = Buffer.from(reader.bytes());
+            message.countryBlocklist = reader.bytes();
             continue;
           }
           case 12: {
@@ -56911,7 +56897,7 @@ export const MsgOpaqueData_MusicData: MessageFns<MsgOpaqueData_MusicData> = {
               break;
             }
 
-            message.artworkSha256 = Buffer.from(reader.bytes());
+            message.artworkSha256 = reader.bytes();
             continue;
           }
           case 15: {
@@ -56919,7 +56905,7 @@ export const MsgOpaqueData_MusicData: MessageFns<MsgOpaqueData_MusicData> = {
               break;
             }
 
-            message.artworkEncSha256 = Buffer.from(reader.bytes());
+            message.artworkEncSha256 = reader.bytes();
             continue;
           }
           case 16: {
@@ -56927,7 +56913,7 @@ export const MsgOpaqueData_MusicData: MessageFns<MsgOpaqueData_MusicData> = {
               break;
             }
 
-            message.artworkMediaKey = Buffer.from(reader.bytes());
+            message.artworkMediaKey = reader.bytes();
             continue;
           }
           case 17: {
@@ -57464,7 +57450,7 @@ export const MsgOpaqueData_ReportingTokenContentInfo: MessageFns<MsgOpaqueData_R
                 break;
               }
 
-              message.content = Buffer.from(reader.bytes());
+              message.content = reader.bytes();
               continue;
             }
             case 2: {
@@ -57586,7 +57572,7 @@ export const NoiseCertificate: MessageFns<NoiseCertificate> = {
               break;
             }
 
-            message.details = Buffer.from(reader.bytes());
+            message.details = reader.bytes();
             continue;
           }
           case 2: {
@@ -57594,7 +57580,7 @@ export const NoiseCertificate: MessageFns<NoiseCertificate> = {
               break;
             }
 
-            message.signature = Buffer.from(reader.bytes());
+            message.signature = reader.bytes();
             continue;
           }
         }
@@ -57691,7 +57677,7 @@ export const NoiseCertificate_Details: MessageFns<NoiseCertificate_Details> = {
               break;
             }
 
-            message.key = Buffer.from(reader.bytes());
+            message.key = reader.bytes();
             continue;
           }
         }
@@ -58114,7 +58100,7 @@ export const PairingRequest: MessageFns<PairingRequest> = {
               break;
             }
 
-            message.companionPublicKey = Buffer.from(reader.bytes());
+            message.companionPublicKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -58122,7 +58108,7 @@ export const PairingRequest: MessageFns<PairingRequest> = {
               break;
             }
 
-            message.companionIdentityKey = Buffer.from(reader.bytes());
+            message.companionIdentityKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -58130,7 +58116,7 @@ export const PairingRequest: MessageFns<PairingRequest> = {
               break;
             }
 
-            message.advSecret = Buffer.from(reader.bytes());
+            message.advSecret = reader.bytes();
             continue;
           }
         }
@@ -58354,7 +58340,7 @@ export const PatchDebugData: MessageFns<PatchDebugData> = {
               break;
             }
 
-            message.currentLthash = Buffer.from(reader.bytes());
+            message.currentLthash = reader.bytes();
             continue;
           }
           case 2: {
@@ -58362,7 +58348,7 @@ export const PatchDebugData: MessageFns<PatchDebugData> = {
               break;
             }
 
-            message.newLthash = Buffer.from(reader.bytes());
+            message.newLthash = reader.bytes();
             continue;
           }
           case 3: {
@@ -58370,7 +58356,7 @@ export const PatchDebugData: MessageFns<PatchDebugData> = {
               break;
             }
 
-            message.patchVersion = Buffer.from(reader.bytes());
+            message.patchVersion = reader.bytes();
             continue;
           }
           case 4: {
@@ -58378,7 +58364,7 @@ export const PatchDebugData: MessageFns<PatchDebugData> = {
               break;
             }
 
-            message.collectionName = Buffer.from(reader.bytes());
+            message.collectionName = reader.bytes();
             continue;
           }
           case 5: {
@@ -58386,9 +58372,7 @@ export const PatchDebugData: MessageFns<PatchDebugData> = {
               break;
             }
 
-            message.firstFourBytesFromAHashOfSnapshotMacKey = Buffer.from(
-              reader.bytes(),
-            );
+            message.firstFourBytesFromAHashOfSnapshotMacKey = reader.bytes();
             continue;
           }
           case 6: {
@@ -58396,7 +58380,7 @@ export const PatchDebugData: MessageFns<PatchDebugData> = {
               break;
             }
 
-            message.newLthashSubtract = Buffer.from(reader.bytes());
+            message.newLthashSubtract = reader.bytes();
             continue;
           }
           case 7: {
@@ -58657,7 +58641,7 @@ export const PaymentBackground_MediaData: MessageFns<PaymentBackground_MediaData
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 2: {
@@ -58673,7 +58657,7 @@ export const PaymentBackground_MediaData: MessageFns<PaymentBackground_MediaData
                 break;
               }
 
-              message.fileSha256 = Buffer.from(reader.bytes());
+              message.fileSha256 = reader.bytes();
               continue;
             }
             case 4: {
@@ -58681,7 +58665,7 @@ export const PaymentBackground_MediaData: MessageFns<PaymentBackground_MediaData
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 5: {
@@ -59091,7 +59075,7 @@ export const PhotoChange: MessageFns<PhotoChange> = {
               break;
             }
 
-            message.oldPhoto = Buffer.from(reader.bytes());
+            message.oldPhoto = reader.bytes();
             continue;
           }
           case 2: {
@@ -59099,7 +59083,7 @@ export const PhotoChange: MessageFns<PhotoChange> = {
               break;
             }
 
-            message.newPhoto = Buffer.from(reader.bytes());
+            message.newPhoto = reader.bytes();
             continue;
           }
           case 3: {
@@ -59511,7 +59495,7 @@ export const PollAdditionalMetadata_PollNameHashHistoryEntry: MessageFns<PollAdd
                 break;
               }
 
-              message.pollNameHash = Buffer.from(reader.bytes());
+              message.pollNameHash = reader.bytes();
               continue;
             }
           }
@@ -59666,7 +59650,7 @@ export const PollAdditionalMetadata_PollOptionReplayBase_Option: MessageFns<Poll
                 break;
               }
 
-              message.optionHash = Buffer.from(reader.bytes());
+              message.optionHash = reader.bytes();
               continue;
             }
             case 2: {
@@ -59798,7 +59782,7 @@ export const PollAdditionalMetadata_PollOptionReplayEntry: MessageFns<PollAdditi
               if (message.optionHashes === undefined) {
                 message.optionHashes = [];
               }
-              const el = Buffer.from(reader.bytes());
+              const el = reader.bytes();
               if (el !== undefined) {
                 message.optionHashes!.push(el);
               }
@@ -59865,7 +59849,7 @@ export const PollEncValue: MessageFns<PollEncValue> = {
               break;
             }
 
-            message.encPayload = Buffer.from(reader.bytes());
+            message.encPayload = reader.bytes();
             continue;
           }
           case 2: {
@@ -59873,7 +59857,7 @@ export const PollEncValue: MessageFns<PollEncValue> = {
               break;
             }
 
-            message.encIv = Buffer.from(reader.bytes());
+            message.encIv = reader.bytes();
             continue;
           }
         }
@@ -60063,7 +60047,7 @@ export const PreKeyRecordStructure: MessageFns<PreKeyRecordStructure> = {
               break;
             }
 
-            message.publicKey = Buffer.from(reader.bytes());
+            message.publicKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -60071,7 +60055,7 @@ export const PreKeyRecordStructure: MessageFns<PreKeyRecordStructure> = {
               break;
             }
 
-            message.privateKey = Buffer.from(reader.bytes());
+            message.privateKey = reader.bytes();
             continue;
           }
         }
@@ -60169,7 +60153,7 @@ export const PreKeySignalMessage: MessageFns<PreKeySignalMessage> = {
               break;
             }
 
-            message.baseKey = Buffer.from(reader.bytes());
+            message.baseKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -60177,7 +60161,7 @@ export const PreKeySignalMessage: MessageFns<PreKeySignalMessage> = {
               break;
             }
 
-            message.identityKey = Buffer.from(reader.bytes());
+            message.identityKey = reader.bytes();
             continue;
           }
           case 4: {
@@ -60185,7 +60169,7 @@ export const PreKeySignalMessage: MessageFns<PreKeySignalMessage> = {
               break;
             }
 
-            message.message = Buffer.from(reader.bytes());
+            message.message = reader.bytes();
             continue;
           }
           case 7: {
@@ -60201,7 +60185,7 @@ export const PreKeySignalMessage: MessageFns<PreKeySignalMessage> = {
               break;
             }
 
-            message.kyberCiphertext = Buffer.from(reader.bytes());
+            message.kyberCiphertext = reader.bytes();
             continue;
           }
         }
@@ -60316,7 +60300,7 @@ export const PrimaryEphemeralIdentity: MessageFns<PrimaryEphemeralIdentity> = {
               break;
             }
 
-            message.publicKey = Buffer.from(reader.bytes());
+            message.publicKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -60324,7 +60308,7 @@ export const PrimaryEphemeralIdentity: MessageFns<PrimaryEphemeralIdentity> = {
               break;
             }
 
-            message.nonce = Buffer.from(reader.bytes());
+            message.nonce = reader.bytes();
             continue;
           }
           case 3: {
@@ -60393,7 +60377,7 @@ export const PrimaryPayload: MessageFns<PrimaryPayload> = {
               break;
             }
 
-            message.primaryEphemeralIdentity = Buffer.from(reader.bytes());
+            message.primaryEphemeralIdentity = reader.bytes();
             continue;
           }
           case 17: {
@@ -60401,7 +60385,7 @@ export const PrimaryPayload: MessageFns<PrimaryPayload> = {
               break;
             }
 
-            message.shortcakeMessage2 = Buffer.from(reader.bytes());
+            message.shortcakeMessage2 = reader.bytes();
             continue;
           }
         }
@@ -60485,7 +60469,7 @@ export const ProcessedVideo: MessageFns<ProcessedVideo> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 3: {
@@ -60598,7 +60582,7 @@ export const ProloguePayload: MessageFns<ProloguePayload> = {
               break;
             }
 
-            message.companionEphemeralIdentity = Buffer.from(reader.bytes());
+            message.companionEphemeralIdentity = reader.bytes();
             continue;
           }
           case 2: {
@@ -60617,7 +60601,7 @@ export const ProloguePayload: MessageFns<ProloguePayload> = {
               break;
             }
 
-            message.shortcakeMessage1 = Buffer.from(reader.bytes());
+            message.shortcakeMessage1 = reader.bytes();
             continue;
           }
         }
@@ -60734,7 +60718,7 @@ export const QuarantinedMessage: MessageFns<QuarantinedMessage> = {
               break;
             }
 
-            message.originalData = Buffer.from(reader.bytes());
+            message.originalData = reader.bytes();
             continue;
           }
           case 2: {
@@ -61031,7 +61015,7 @@ export const ReportingTokenInfo: MessageFns<ReportingTokenInfo> = {
               break;
             }
 
-            message.reportingTag = Buffer.from(reader.bytes());
+            message.reportingTag = reader.bytes();
             continue;
           }
           case 2: {
@@ -61106,7 +61090,7 @@ export const ScheduledMessageMetadata: MessageFns<ScheduledMessageMetadata> = {
               break;
             }
 
-            message.revealKey = Buffer.from(reader.bytes());
+            message.revealKey = reader.bytes();
             continue;
           }
           case 3: {
@@ -61193,7 +61177,7 @@ export const SenderKeyDistributionMessage: MessageFns<SenderKeyDistributionMessa
                 break;
               }
 
-              message.chainKey = Buffer.from(reader.bytes());
+              message.chainKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -61201,7 +61185,7 @@ export const SenderKeyDistributionMessage: MessageFns<SenderKeyDistributionMessa
                 break;
               }
 
-              message.signingKey = Buffer.from(reader.bytes());
+              message.signingKey = reader.bytes();
               continue;
             }
           }
@@ -61273,7 +61257,7 @@ export const SenderKeyMessage: MessageFns<SenderKeyMessage> = {
               break;
             }
 
-            message.ciphertext = Buffer.from(reader.bytes());
+            message.ciphertext = reader.bytes();
             continue;
           }
         }
@@ -61519,7 +61503,7 @@ export const SenderKeyStateStructure_SenderChainKey: MessageFns<SenderKeyStateSt
                 break;
               }
 
-              message.seed = Buffer.from(reader.bytes());
+              message.seed = reader.bytes();
               continue;
             }
           }
@@ -61584,7 +61568,7 @@ export const SenderKeyStateStructure_SenderMessageKey: MessageFns<SenderKeyState
                 break;
               }
 
-              message.seed = Buffer.from(reader.bytes());
+              message.seed = reader.bytes();
               continue;
             }
           }
@@ -61641,7 +61625,7 @@ export const SenderKeyStateStructure_SenderSigningKey: MessageFns<SenderKeyState
                 break;
               }
 
-              message.public = Buffer.from(reader.bytes());
+              message.public = reader.bytes();
               continue;
             }
             case 2: {
@@ -61649,7 +61633,7 @@ export const SenderKeyStateStructure_SenderSigningKey: MessageFns<SenderKeyState
                 break;
               }
 
-              message.private = Buffer.from(reader.bytes());
+              message.private = reader.bytes();
               continue;
             }
           }
@@ -61821,7 +61805,7 @@ export const SessionStructure: MessageFns<SessionStructure> = {
               break;
             }
 
-            message.localIdentityPublic = Buffer.from(reader.bytes());
+            message.localIdentityPublic = reader.bytes();
             continue;
           }
           case 3: {
@@ -61829,7 +61813,7 @@ export const SessionStructure: MessageFns<SessionStructure> = {
               break;
             }
 
-            message.remoteIdentityPublic = Buffer.from(reader.bytes());
+            message.remoteIdentityPublic = reader.bytes();
             continue;
           }
           case 4: {
@@ -61837,7 +61821,7 @@ export const SessionStructure: MessageFns<SessionStructure> = {
               break;
             }
 
-            message.rootKey = Buffer.from(reader.bytes());
+            message.rootKey = reader.bytes();
             continue;
           }
           case 5: {
@@ -61925,7 +61909,7 @@ export const SessionStructure: MessageFns<SessionStructure> = {
               break;
             }
 
-            message.aliceBaseKey = Buffer.from(reader.bytes());
+            message.aliceBaseKey = reader.bytes();
             continue;
           }
         }
@@ -61995,7 +61979,7 @@ export const SessionStructure_Chain: MessageFns<SessionStructure_Chain> = {
               break;
             }
 
-            message.senderRatchetKey = Buffer.from(reader.bytes());
+            message.senderRatchetKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -62003,7 +61987,7 @@ export const SessionStructure_Chain: MessageFns<SessionStructure_Chain> = {
               break;
             }
 
-            message.senderRatchetKeyPrivate = Buffer.from(reader.bytes());
+            message.senderRatchetKeyPrivate = reader.bytes();
             continue;
           }
           case 3: {
@@ -62096,7 +62080,7 @@ export const SessionStructure_Chain_ChainKey: MessageFns<SessionStructure_Chain_
                 break;
               }
 
-              message.key = Buffer.from(reader.bytes());
+              message.key = reader.bytes();
               continue;
             }
           }
@@ -62167,7 +62151,7 @@ export const SessionStructure_Chain_MessageKey: MessageFns<SessionStructure_Chai
                 break;
               }
 
-              message.cipherKey = Buffer.from(reader.bytes());
+              message.cipherKey = reader.bytes();
               continue;
             }
             case 3: {
@@ -62175,7 +62159,7 @@ export const SessionStructure_Chain_MessageKey: MessageFns<SessionStructure_Chai
                 break;
               }
 
-              message.macKey = Buffer.from(reader.bytes());
+              message.macKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -62183,7 +62167,7 @@ export const SessionStructure_Chain_MessageKey: MessageFns<SessionStructure_Chai
                 break;
               }
 
-              message.iv = Buffer.from(reader.bytes());
+              message.iv = reader.bytes();
               continue;
             }
           }
@@ -62263,7 +62247,7 @@ export const SessionStructure_PendingKeyExchange: MessageFns<SessionStructure_Pe
                 break;
               }
 
-              message.localBaseKey = Buffer.from(reader.bytes());
+              message.localBaseKey = reader.bytes();
               continue;
             }
             case 3: {
@@ -62271,7 +62255,7 @@ export const SessionStructure_PendingKeyExchange: MessageFns<SessionStructure_Pe
                 break;
               }
 
-              message.localBaseKeyPrivate = Buffer.from(reader.bytes());
+              message.localBaseKeyPrivate = reader.bytes();
               continue;
             }
             case 4: {
@@ -62279,7 +62263,7 @@ export const SessionStructure_PendingKeyExchange: MessageFns<SessionStructure_Pe
                 break;
               }
 
-              message.localRatchetKey = Buffer.from(reader.bytes());
+              message.localRatchetKey = reader.bytes();
               continue;
             }
             case 5: {
@@ -62287,7 +62271,7 @@ export const SessionStructure_PendingKeyExchange: MessageFns<SessionStructure_Pe
                 break;
               }
 
-              message.localRatchetKeyPrivate = Buffer.from(reader.bytes());
+              message.localRatchetKeyPrivate = reader.bytes();
               continue;
             }
             case 7: {
@@ -62295,7 +62279,7 @@ export const SessionStructure_PendingKeyExchange: MessageFns<SessionStructure_Pe
                 break;
               }
 
-              message.localIdentityKey = Buffer.from(reader.bytes());
+              message.localIdentityKey = reader.bytes();
               continue;
             }
             case 8: {
@@ -62303,7 +62287,7 @@ export const SessionStructure_PendingKeyExchange: MessageFns<SessionStructure_Pe
                 break;
               }
 
-              message.localIdentityKeyPrivate = Buffer.from(reader.bytes());
+              message.localIdentityKeyPrivate = reader.bytes();
               continue;
             }
           }
@@ -62385,7 +62369,7 @@ export const SessionStructure_PendingPreKey: MessageFns<SessionStructure_Pending
                 break;
               }
 
-              message.baseKey = Buffer.from(reader.bytes());
+              message.baseKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -62401,7 +62385,7 @@ export const SessionStructure_PendingPreKey: MessageFns<SessionStructure_Pending
                 break;
               }
 
-              message.kyberCiphertext = Buffer.from(reader.bytes());
+              message.kyberCiphertext = reader.bytes();
               continue;
             }
           }
@@ -62536,7 +62520,7 @@ export const SignalMessage: MessageFns<SignalMessage> = {
               break;
             }
 
-            message.ratchetKey = Buffer.from(reader.bytes());
+            message.ratchetKey = reader.bytes();
             continue;
           }
           case 2: {
@@ -62560,7 +62544,7 @@ export const SignalMessage: MessageFns<SignalMessage> = {
               break;
             }
 
-            message.ciphertext = Buffer.from(reader.bytes());
+            message.ciphertext = reader.bytes();
             continue;
           }
         }
@@ -62634,7 +62618,7 @@ export const SignedPreKeyRecordStructure: MessageFns<SignedPreKeyRecordStructure
                 break;
               }
 
-              message.publicKey = Buffer.from(reader.bytes());
+              message.publicKey = reader.bytes();
               continue;
             }
             case 3: {
@@ -62642,7 +62626,7 @@ export const SignedPreKeyRecordStructure: MessageFns<SignedPreKeyRecordStructure
                 break;
               }
 
-              message.privateKey = Buffer.from(reader.bytes());
+              message.privateKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -62650,7 +62634,7 @@ export const SignedPreKeyRecordStructure: MessageFns<SignedPreKeyRecordStructure
                 break;
               }
 
-              message.signature = Buffer.from(reader.bytes());
+              message.signature = reader.bytes();
               continue;
             }
             case 5: {
@@ -63732,7 +63716,7 @@ export const StickerAudio: MessageFns<StickerAudio> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 4: {
@@ -63756,7 +63740,7 @@ export const StickerAudio: MessageFns<StickerAudio> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 8: {
@@ -63764,7 +63748,7 @@ export const StickerAudio: MessageFns<StickerAudio> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 9: {
@@ -63788,7 +63772,7 @@ export const StickerAudio: MessageFns<StickerAudio> = {
               break;
             }
 
-            message.waveform = Buffer.from(reader.bytes());
+            message.waveform = reader.bytes();
             continue;
           }
         }
@@ -63888,7 +63872,7 @@ export const StickerMetadata: MessageFns<StickerMetadata> = {
               break;
             }
 
-            message.fileSha256 = Buffer.from(reader.bytes());
+            message.fileSha256 = reader.bytes();
             continue;
           }
           case 3: {
@@ -63896,7 +63880,7 @@ export const StickerMetadata: MessageFns<StickerMetadata> = {
               break;
             }
 
-            message.fileEncSha256 = Buffer.from(reader.bytes());
+            message.fileEncSha256 = reader.bytes();
             continue;
           }
           case 4: {
@@ -63904,7 +63888,7 @@ export const StickerMetadata: MessageFns<StickerMetadata> = {
               break;
             }
 
-            message.mediaKey = Buffer.from(reader.bytes());
+            message.mediaKey = reader.bytes();
             continue;
           }
           case 5: {
@@ -64051,7 +64035,7 @@ export const SyncActionData: MessageFns<SyncActionData> = {
               break;
             }
 
-            message.index = Buffer.from(reader.bytes());
+            message.index = reader.bytes();
             continue;
           }
           case 2: {
@@ -64067,7 +64051,7 @@ export const SyncActionData: MessageFns<SyncActionData> = {
               break;
             }
 
-            message.padding = Buffer.from(reader.bytes());
+            message.padding = reader.bytes();
             continue;
           }
           case 4: {
@@ -68680,7 +68664,7 @@ export const SyncActionValue_HatchCVMSecretAction: MessageFns<SyncActionValue_Ha
                 break;
               }
 
-              message.secret = Buffer.from(reader.bytes());
+              message.secret = reader.bytes();
               continue;
             }
             case 2: {
@@ -70240,7 +70224,7 @@ export const SyncActionValue_NctSaltSyncAction: MessageFns<SyncActionValue_NctSa
                 break;
               }
 
-              message.salt = Buffer.from(reader.bytes());
+              message.salt = reader.bytes();
               continue;
             }
           }
@@ -71966,7 +71950,7 @@ export const SyncActionValue_SharedDeviceSecretAction: MessageFns<SyncActionValu
                 break;
               }
 
-              message.secret = Buffer.from(reader.bytes());
+              message.secret = reader.bytes();
               continue;
             }
             case 2: {
@@ -72443,7 +72427,7 @@ export const SyncActionValue_StickerAction: MessageFns<SyncActionValue_StickerAc
                 break;
               }
 
-              message.fileEncSha256 = Buffer.from(reader.bytes());
+              message.fileEncSha256 = reader.bytes();
               continue;
             }
             case 3: {
@@ -72451,7 +72435,7 @@ export const SyncActionValue_StickerAction: MessageFns<SyncActionValue_StickerAc
                 break;
               }
 
-              message.mediaKey = Buffer.from(reader.bytes());
+              message.mediaKey = reader.bytes();
               continue;
             }
             case 4: {
@@ -73151,7 +73135,7 @@ export const SyncActionValue_TeeClusterAssignmentAction: MessageFns<SyncActionVa
                 break;
               }
 
-              message.clusterId = Buffer.from(reader.bytes());
+              message.clusterId = reader.bytes();
               continue;
             }
             case 2: {
@@ -73159,7 +73143,7 @@ export const SyncActionValue_TeeClusterAssignmentAction: MessageFns<SyncActionVa
                 break;
               }
 
-              message.membershipPublicKey = Buffer.from(reader.bytes());
+              message.membershipPublicKey = reader.bytes();
               continue;
             }
             case 3: {
@@ -73328,7 +73312,7 @@ export const SyncActionValue_UGCBot: MessageFns<SyncActionValue_UGCBot> = {
               break;
             }
 
-            message.definition = Buffer.from(reader.bytes());
+            message.definition = reader.bytes();
             continue;
           }
         }
@@ -73642,7 +73626,7 @@ export const SyncActionValue_WASARootSecretAction_RootSecretEntry: MessageFns<Sy
                 break;
               }
 
-              message.rootSecret = Buffer.from(reader.bytes());
+              message.rootSecret = reader.bytes();
               continue;
             }
             case 3: {
@@ -73817,7 +73801,7 @@ export const SyncdIndex: MessageFns<SyncdIndex> = {
               break;
             }
 
-            message.blob = Buffer.from(reader.bytes());
+            message.blob = reader.bytes();
             continue;
           }
         }
@@ -74048,7 +74032,7 @@ export const SyncdPatch: MessageFns<SyncdPatch> = {
               break;
             }
 
-            message.snapshotMac = Buffer.from(reader.bytes());
+            message.snapshotMac = reader.bytes();
             continue;
           }
           case 5: {
@@ -74056,7 +74040,7 @@ export const SyncdPatch: MessageFns<SyncdPatch> = {
               break;
             }
 
-            message.patchMac = Buffer.from(reader.bytes());
+            message.patchMac = reader.bytes();
             continue;
           }
           case 6: {
@@ -74088,7 +74072,7 @@ export const SyncdPatch: MessageFns<SyncdPatch> = {
               break;
             }
 
-            message.clientDebugData = Buffer.from(reader.bytes());
+            message.clientDebugData = reader.bytes();
             continue;
           }
         }
@@ -74243,7 +74227,7 @@ export const SyncdSnapshot: MessageFns<SyncdSnapshot> = {
               break;
             }
 
-            message.mac = Buffer.from(reader.bytes());
+            message.mac = reader.bytes();
             continue;
           }
           case 4: {
@@ -74301,7 +74285,7 @@ export const SyncdValue: MessageFns<SyncdValue> = {
               break;
             }
 
-            message.blob = Buffer.from(reader.bytes());
+            message.blob = reader.bytes();
             continue;
           }
         }
@@ -75049,7 +75033,7 @@ export const UserPassword: MessageFns<UserPassword> = {
               break;
             }
 
-            message.transformedData = Buffer.from(reader.bytes());
+            message.transformedData = reader.bytes();
             continue;
           }
         }
@@ -75177,7 +75161,7 @@ export const UserPassword_TransformerArg_Value: MessageFns<UserPassword_Transfor
                 break;
               }
 
-              message.asBlob = Buffer.from(reader.bytes());
+              message.asBlob = reader.bytes();
               continue;
             }
             case 2: {
@@ -75371,7 +75355,7 @@ export const VerifiedNameCertificate: MessageFns<VerifiedNameCertificate> = {
               break;
             }
 
-            message.details = Buffer.from(reader.bytes());
+            message.details = reader.bytes();
             continue;
           }
           case 2: {
@@ -75379,7 +75363,7 @@ export const VerifiedNameCertificate: MessageFns<VerifiedNameCertificate> = {
               break;
             }
 
-            message.signature = Buffer.from(reader.bytes());
+            message.signature = reader.bytes();
             continue;
           }
           case 3: {
@@ -75387,7 +75371,7 @@ export const VerifiedNameCertificate: MessageFns<VerifiedNameCertificate> = {
               break;
             }
 
-            message.serverSignature = Buffer.from(reader.bytes());
+            message.serverSignature = reader.bytes();
             continue;
           }
         }
@@ -76546,7 +76530,7 @@ export const WebMessageInfo: MessageFns<WebMessageInfo> = {
               break;
             }
 
-            message.mediaCiphertextSha256 = Buffer.from(reader.bytes());
+            message.mediaCiphertextSha256 = reader.bytes();
             continue;
           }
           case 21: {
@@ -76763,7 +76747,7 @@ export const WebMessageInfo: MessageFns<WebMessageInfo> = {
               break;
             }
 
-            message.futureproofData = Buffer.from(reader.bytes());
+            message.futureproofData = reader.bytes();
             continue;
           }
           case 44: {
@@ -76820,7 +76804,7 @@ export const WebMessageInfo: MessageFns<WebMessageInfo> = {
               break;
             }
 
-            message.messageSecret = Buffer.from(reader.bytes());
+            message.messageSecret = reader.bytes();
             continue;
           }
           case 50: {

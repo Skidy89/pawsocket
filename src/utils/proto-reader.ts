@@ -15,11 +15,13 @@ const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 export class BinaryReader {
   pos = 0;
   readonly len: number;
-  private readonly buf: Uint8Array;
+  private readonly buf: Buffer;
   private readonly view: DataView;
 
   constructor(buf: Uint8Array) {
-    this.buf = buf;
+    this.buf = Buffer.isBuffer(buf)
+      ? buf
+      : Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
     this.len = buf.length;
     this.view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   }
@@ -73,7 +75,8 @@ export class BinaryReader {
     return this.view.getFloat64(this.advance(8), true);
   }
 
-  bytes(): Uint8Array {
+  /** a view into the input, not a copy, like protobufjs gives */
+  bytes(): Buffer {
     const start = this.advance(this.uint32());
     return this.buf.subarray(start, this.pos);
   }
