@@ -1,0 +1,76 @@
+name: proto
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "WAProto/**"
+      - "AuthProto/**"
+      - "scripts/impl-proto.ts"
+      - "src/utils/proto-reader.ts"
+      - "bun.lock"
+  pull_request:
+    paths:
+      - "WAProto/**"
+      - "AuthProto/**"
+      - "scripts/impl-proto.ts"
+      - "src/utils/proto-reader.ts"
+      - "bun.lock"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "1.4.5"
+
+jobs:
+  check:
+    name: generated code matches the .proto files
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run proto:gen
+      - run: bun fmt WAProto/index.ts AuthProto/index.ts
+      - name: fail if the committed code is stale
+        run: git diff --exit-code -- WAProto AuthProto
+      - run: bun run typecheck
+
+  update:
+    name: extract WhatsApp Web's latest schema
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: extract WAProto.proto
+        working-directory: proto-extract
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run index.ts ../WAProto/WAProto.proto
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run proto:gen
+      - run: bun fmt WAProto/index.ts AuthProto/index.ts
+      - run: bun run typecheck
+      - run: bun test
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: proto/update
+          commit-message: "proto: update WAProto from WhatsApp Web"
+          title: "proto: update WAProto from WhatsApp Web"
+          body: Extracted by the proto workflow; the generated code, typecheck and tests ran on it.
+          add-paths: |
+            WAProto
+            AuthProto

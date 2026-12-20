@@ -2,6 +2,15 @@
   "name": "pawsocket.ts",
   "module": "src/index",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Skidy89/pawsocket.git"
+  },
+  "files": [
+    "src",
+    "WAProto/index.ts",
+    "AuthProto/index.ts"
+  ],
   "scripts": {
     "typecheck": "bun check",
     "lint": "eslint src",
