@@ -40,6 +40,7 @@ import {
   OfflineCatchUp,
   RetryRequests,
   SendingSocket,
+  type AnyMediaContent,
   type AnyMessageContent,
   type IncomingMessage,
   type IncomingReceipt,
@@ -404,6 +405,16 @@ export class Socket extends EventEmitter<SocketEvents> {
     opts?: SendMessageOpts,
   ): Promise<WAMessage> {
     return this.whileOpen(() => this.sending.sendContent(jid, content, opts));
+  }
+
+  /**
+   * uploads the media of `content` and returns the message that points to it,
+   * without sending it, like Baileys' `prepareWAMessageMedia`. `mentions` and
+   * `contextInfo` are applied; change what you need and send it with
+   * {@link relayMessage}, or put it in an interactive header
+   */
+  prepareMessageMedia(content: AnyMediaContent): Promise<proto.Message> {
+    return this.whileOpen(() => this.sending.prepareMessageMedia(content));
   }
 
   /** encrypts and sends a message; resolves once the server has taken it */

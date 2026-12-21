@@ -37,6 +37,7 @@ import { getBizBinaryNode } from "./interactive-utils";
 import { SenderKeyHolders } from "./key-holders";
 import { kindOf, type MessageKind } from "./kind";
 import type {
+  AnyMediaContent,
   AnyMessageContent,
   ButtonsMessageContent,
   InteractiveMessageContent,
@@ -219,6 +220,18 @@ export class SendingSocket {
       buildContent(content, chat, contextInfo),
       content.poll ? withPollMeta(opts) : opts,
     );
+  }
+
+  async prepareMessageMedia(content: AnyMediaContent): Promise<proto.Message> {
+    if (!isMediaContent(content)) throw new Error("The content has no media");
+    const contextInfo = buildContext({
+      chat: "",
+      me: "",
+      base: content.contextInfo,
+      mentions: content.mentions,
+      quoted: undefined,
+    });
+    return buildMedia(this.sock.mediaConn, content, contextInfo);
   }
 
   async sendInteractive(
@@ -779,10 +792,11 @@ export class SendingSocket {
         missing.push({ jid, content: keyContent });
       }
     }
-    const { encs } = await this.encrypt(missing, kind);
+    const { encs, failed } = await this.encrypt(missing, kind);
     this.keyHolders.add(chat, encs.keys());
+    const reached = this.withoutDeleted(devices, failed);
 
-    const phash = hashDevices(devices);
+    const phash = hashDevices(reached);
     return {
       node: this.messageNode(
         outgoing,
@@ -791,7 +805,7 @@ export class SendingSocket {
         encNode("skmsg", ciphertext, kind),
       ),
       phash,
-      devices,
+      devices: reached,
     };
   }
 

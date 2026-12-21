@@ -15,17 +15,38 @@ const sock = makeSocket({
   ],
   defaultSyncType: "full",
 });
-sock.on("close", (info) => console.log("[socket close]", info));
-sock.on("error", (error) => console.error("[socket error]", error));
 sock.on("qr", (qr) => qrc.generate(qr, { small: true }));
 sock.on("ready", () => console.log("[ready] logged in"));
 sock.on("message", async (msg) => {
   console.log("[message]", msg.key, format(msg.message));
-
+  const content = msg.message?.conversation ?? msg.message?.extendedTextMessage?.text;
+  if (content?.toLowerCase() === "ping") {
+    await sock.sendMessage(msg.key.remoteJid!, { text: "pong" });
+  }
+  if (content?.toLowerCase() === "media") {
+    const fetchedStream = await fetch("https://wallpaperaccess.com/full/317501.jpg");
+    const stream = await fetchedStream.blob();
+    await sock.sendMessage(msg.key.remoteJid!, {
+      image: stream,
+      caption: "hello",
+    });
+  }
+  if (content?.toLowerCase() === "subbot") {
+    // test of socket within socket
+    const id = msg.key.remoteJid?.split("@")[0];
+    const d = await makeSocket({
+      id: `subbot-${id}`,
+      authType: "sqlite",
+      features: ["OptimalCache", "EagerOffline", "BatchedWrites"],
+    });
+    await d.connect();
+    d.on("qr", (qr) => qrc.generate(qr, { small: true }));
+    d.on("ready", async () => {
+      console.log("[subbot ready]");
+      await d.sendMessage(msg.key.remoteJid!, { text: "hello from subbot" });
+    });
+  }
 });
-sock.on("group-history", (history) => console.log("[group-history]", history));
-sock.on("app-state", (state) => console.log("[app-state]", state));
-sock.on("presence", (presence) => console.log("[presence]", presence));
 
 try {
   await sock.connect();
