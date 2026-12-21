@@ -399,6 +399,7 @@ export class Messages {
     const isUserChat = isUserJid(chat);
     const remoteJid = isUserChat ? jidNormalizedUser(chat) : chat;
     const { lidMapping } = this.sock;
+    const alt = await lidMapping.getAlternate(sender)
     return {
       key: {
         id,
@@ -407,8 +408,8 @@ export class Messages {
           ? await lidMapping.getAlternate(remoteJid)
           : undefined,
         fromMe,
-        senderJid: sender,
-        senderAlt: await lidMapping.getAlternate(sender),
+        senderJid: jidNormalizedUser(sender),
+        senderAlt: jidNormalizedUser(alt ?? sender),
       },
       message,
       pushName: notify,

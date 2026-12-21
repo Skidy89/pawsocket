@@ -30,7 +30,7 @@ import {
 import { hasOpenSession, SignalRecords, type RecordUpdate } from "./records";
 
 /** `msg` continues a session; `pkmsg` starts one and carries the pre-key it used */
-export type SignalMessageType = "msg" | "pkmsg";
+export type SignalMessageType = "msg" | "pkmsg" | "plaintext";
 
 export interface EncryptedMessage {
   type: SignalMessageType;

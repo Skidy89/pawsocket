@@ -18,7 +18,7 @@ import {
 } from "./group-root-key";
 
 /** `msg` and `pkmsg` use the one-to-one session, `skmsg` the group sender key */
-type EncType = "msg" | "pkmsg" | "skmsg";
+type EncType = "msg" | "pkmsg" | "skmsg" | "plaintext";
 
 const isEncType = (type: string | undefined): type is EncType =>
   type === "msg" || type === "pkmsg" || type === "skmsg";
