@@ -15,7 +15,7 @@ import { encodeWAMessage } from "../../src/utils";
 
 const Type = proto.Message_ProtocolMessage_Type;
 const GROUP = "123-456@g.us";
-const SENDER = "500:2@lid";
+const SENDER = "500@lid";
 const key = (byte: number) => Buffer.alloc(32, byte);
 
 const share = (keys: proto.GroupRootKeyShareEntry[]): proto.Message => ({

@@ -11,9 +11,11 @@ const sock = makeSocket({
     "EagerOffline",
     "BatchedWrites",
     "BetterReconnect",
+    "DebugLogger",
+    "CleanSocket",
   ],
   defaultSyncType: "full",
-  browser: ["Paw socket", "Chrome", "1.0.0"],
+  browser: ["Paw socket", "safari", "1.0.0"],
   browserDisplay: "Chrome (Windows)",
 });
 sock.on("qr", async (qr) => {
@@ -21,6 +23,8 @@ sock.on("qr", async (qr) => {
   //console.log("[pairing code]", d);
   qrc.generate(qr, { small: true });
 });
+sock.on("close", (d) => console.log(d));
+sock.on("error", (d) => console.log(d));
 
 sock.on("ready", () => console.log("[ready] logged in"));
 sock.on("message", async (msg) => {
@@ -39,6 +43,11 @@ sock.on("message", async (msg) => {
       image: stream,
       caption: "hello",
     });
+    await sock.relayMessage(msg.key.remoteJid!, {
+      extendedTextMessage: {
+        text: "hello from relay",
+      },
+    });
   }
   if (content?.toLowerCase() === "subbot") {
     // test of socket within socket
@@ -53,9 +62,13 @@ sock.on("message", async (msg) => {
       const qrc = await d.requestPairingCode(
         msg.key.senderAlt! || msg.key.senderJid || msg.key.remoteJid,
       );
-      await sock.sendMessage(msg.key.remoteJid!, {
-        text: `${qrc}`,
-      });
+      await sock.sendMessage(
+        msg.key.remoteJid!,
+        {
+          text: `${qrc}`,
+        },
+        { waitForAck: true },
+      );
     });
     d.on("ready", async () => {
       console.log("[subbot ready]");

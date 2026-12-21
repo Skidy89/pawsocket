@@ -1,5 +1,10 @@
 # pawsocket
 
+> [!IMPORTANT]
+> this library is still a **Heavy Wip**
+> it lacks of functions and may not be estable yet.
+> please report any [issues](https://github.com/Skidy89/pawsocket/issues) or make a [Pull request](https://github.com/Skidy89/pawsocket/pulls)
+
 [![AI-DECLARATION: pair](https://img.shields.io/badge/䷼%20AI--DECLARATION-pair-ffedd5?labelColor=ffedd5)](https://ai-declaration.md)
 
 Pawsocket is a bun based whatsapp socket using the new feature [Bun Aot](https://bun.com/docs/compiler/aot)
@@ -71,4 +76,68 @@ Enabling this feature should be only used on **Development** as it slows down re
 
 this is a **optional** feature, as you may see almost not gain in enabling this feature
 
-TODO!
+**SaveMessages**: saves all messages into a different db, you do not require this to decrypt **Bot** messages
+
+## sending a message
+
+Pawsocket provides a similar api of baileys, after opening a connection you can send a message like this:
+
+```ts
+await sock.sendMessage(msg.key.remoteJid!, { text: "hello from paw socket!" });
+```
+
+If you wanna build your own message, use the relayMessage function instead:
+
+```ts
+await sock.relayMessage(msg.key.remoteJid!, {
+  extendedTextMessage: {
+    text: "hello from paw socket!",
+  },
+});
+```
+
+relayMessages and sendMessages waits for an ack before finishing, if you wanna send the message without expecting any ack use it like this
+
+```ts
+await sock.relayMessage(
+  msg.key.remoteJid!,
+  {
+    extendedTextMessage: {
+      text: "hello from paw socket!",
+    },
+  },
+  { waitForAck: false },
+);
+```
+
+disabling waitForAck makes your promise resolve in around 1ms! (with OptimalCache as feature)
+while waiting makes you wait 100ms. i dont recommend waiting for ack unless the server rejects your message
+
+## pairing code
+
+requesting a pairing code is almost the save as baileys, with a few changes
+
+- it accepts **lid** and **jid**, tries to retrieve their jid with the learned lidMappings, throws a err if it cant find it
+- if the user fails to pairing, you dont need to do anything else. baileys throws a 401 err
+
+you can request a pairing code like this
+
+```ts
+await d.requestPairingCode("0@lid"); // or 0@s.whatsapp.net
+```
+
+with custom code
+
+```ts
+await d.requestPairingCode("0@lid", "12345678"); // or 0@s.whatsapp.net
+```
+
+## making your own functionality
+
+you may need to listen sometimes to raw binaryNodes to write your own stuff, listen to "node" and enable the feature "DebugLogger" for extra info
+
+```ts
+sock.on("node", async (binaryNode) => {
+  // your logic here
+});
+```

@@ -399,7 +399,7 @@ export class Messages {
     const isUserChat = isUserJid(chat);
     const remoteJid = isUserChat ? jidNormalizedUser(chat) : chat;
     const { lidMapping } = this.sock;
-    const alt = await lidMapping.getAlternate(sender)
+    const alt = await lidMapping.getAlternate(sender);
     return {
       key: {
         id,

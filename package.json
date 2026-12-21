@@ -1,5 +1,22 @@
 {
-  "name": "pawsocket.ts",
+  "name": "@skidy89/pawsocket",
+  "version": "0.0.1",
+  "description": "A lightweight and fast WhatsApp Web API client for Bun runtime",
+  "keywords": [
+    "whatsapp",
+    "whatsapp-web",
+    "whatsapp-web-api",
+    "whatsapp-web-client",
+    "whatsapp-web-bot",
+    "whatsapp-web-socket",
+    "whatsapp-web-reverse-engineering",
+    "whatsapp-web-protocol",
+    "whatsapp-web-automation",
+    "whatsapp-web-scraper",
+    "baileys",
+    "zapo"
+  ],
+  "license": "MIT",
   "module": "src/index",
   "type": "module",
   "repository": {
@@ -11,11 +28,15 @@
     "WAProto/index.ts",
     "AuthProto/index.ts"
   ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "bun check",
     "lint": "eslint src",
     "build": "bun scripts/build-aot.ts",
     "build:bin": "bun compile ./example/_live.ts --outfile ./out/pawsocket --trim --minify --disallow-code-generation-from-strings=strict",
+    "build:lib": "bun build --library --target=bun",
     "aot:explain": "bun compile ./example/_live.ts --outfile ./out/pawsocket-explain --explain",
     "aot:explain:all": "bun compile ./example/_live.ts --outfile ./out/pawsocket-explain --explain=json",
     "proto:extract": "bunx proto-extract",
@@ -50,5 +71,8 @@
     "long": "^5.3.2",
     "lru-cache": "^11.6.0",
     "qrcode-terminal": "^0.12.0"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
   }
 }

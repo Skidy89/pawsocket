@@ -17,7 +17,11 @@ export const resolveAuthState = (config: ResolvedConfig): AuthState => {
     config.auth ??
     (config.authType === "sqlite"
       ? makeSqliteAuthState(config.authPath)
-      : makeMemoryAuthState());
+      : config.authType === "memory"
+        ? makeMemoryAuthState()
+        : typeof config.customAuth === "function"
+          ? config.customAuth(config.authPath)
+          : makeMemoryAuthState());
   const base = config.features.has("BatchedWrites")
     ? withBatchedWrites(store)
     : store;

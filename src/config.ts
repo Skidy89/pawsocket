@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Message_HistorySyncType } from "../WAProto";
 import { LOG_LEVELS, type LogLevel, type LogSink } from "./logger";
-import type { AuthState } from "./utils/auth";
+import { makeSqliteAuthState, type AuthState } from "./utils/auth";
 import type { MessageStore } from "./utils/messages";
 import { WALatestVersion } from "./WAVersion";
 
@@ -39,7 +39,7 @@ export type Feature =
   | "saveMessages";
 
 /** Where the credentials and signal keys are kept. */
-export type AuthType = "memory" | "sqlite";
+export type AuthType = "memory" | "sqlite" | "custom";
 
 /** `[os, browser, browserVersion]`, as shown in "Linked devices" on the phone. */
 export type Browser = [os: string, browser: string, version: string];
@@ -67,10 +67,12 @@ export interface SocketConfig {
    * Letters, digits, `_` and `-`.
    */
   id?: string;
+  customAuth?: (file: string) => AuthState;
   /**
    * Where to keep the session.
    * - `"memory"` (default): lost when the process exits.
    * - `"sqlite"`: kept in the file at `authPath`.
+   * - `"custom"`: your own implementation, see {@link makeSqliteAuthState}, failing will result into login on memory
    */
   authType?: AuthType;
   /** SQLite file used when `authType` is `"sqlite"`. Default `"./pawsocket.db"`. */
@@ -150,6 +152,7 @@ export interface ResolvedConfig {
   shouldSyncHistory?: ShouldSyncHistory;
   shouldIgnoreJid?: ShouldIgnoreJid;
   browserDisplay?: string;
+  customAuth?: (file: string) => AuthState;
 }
 
 export const DEFAULT_CONFIG = {

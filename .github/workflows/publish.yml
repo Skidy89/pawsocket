@@ -22,12 +22,19 @@ jobs:
       - run: bun test
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: version from the release tag
-        run: npm pkg set version="${TAG#v}"
+      - run: bun run build:lib
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: prepare dist
+        run: |
+          cp README.md LICENSE dist/
+          cd dist
+          npm pkg set version="${TAG#v}" repository.type=git repository.url="git+https://github.com/Skidy89/pawsocket.git"
+          cat package.json
         env:
           TAG: ${{ github.event.release.tag_name }}
-      - run: npm publish --provenance --access public ${{ github.event.release.prerelease && '--tag next' || '' }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish ./dist --access public ${{ github.event.release.prerelease && '--tag next' || '' }}
