@@ -10,6 +10,12 @@ import {
 import { DecryptError, type BatchResult, type RetryReason } from "../signal";
 import type { Socket } from "../socket";
 import type { BotDecryptor } from "./bot";
+import {
+  fitsGroupRootKeyPart,
+  hasGroupRootKeyLayout,
+  isGroupRootKeyStanza,
+  type GroupRootKeyPart,
+} from "./group-root-key";
 
 /** `msg` and `pkmsg` use the one-to-one session, `skmsg` the group sender key */
 type EncType = "msg" | "pkmsg" | "skmsg";
@@ -28,7 +34,9 @@ export type DecryptResult =
   /** decrypted, but not a valid message: asking again wouldn't help */
   | { status: "invalid" }
   | { status: "deferred"; targetId: string }
-  | { status: "refused" };
+  | { status: "refused" }
+  /** tagged as a group root key message but carries something else: dropped */
+  | { status: "mismatch" };
 
 export interface MessageSource {
   id: string;
@@ -44,6 +52,7 @@ export interface ReceivedMessage {
 }
 
 export const batchKey = ({ node, source }: ReceivedMessage) => {
+  if (isGroupRootKeyStanza(node)) return undefined;
   const [enc, ...others] = getChildren(node, "enc");
   if (!enc || others.length || !getBinaryContent(enc)) return undefined;
   switch (enc.attrs["type"]) {
@@ -68,17 +77,29 @@ export class MessageDecryptor {
   ): Promise<DecryptResult> {
     const encs = getChildren(node, "enc");
     const hasGroupContent = encs.some((enc) => enc.attrs["type"] === "skmsg");
+    const isRootKey = isGroupRootKeyStanza(node);
+    if (isRootKey && !hasGroupRootKeyLayout(node)) {
+      return this.mismatch(source, "layout");
+    }
     let content: DecryptResult | undefined;
     let failure: DecryptResult | undefined;
 
-    for (const enc of encs) {
+    for (const [index, enc] of encs.entries()) {
       const type = enc.attrs["type"];
       const ciphertext = getBinaryContent(enc);
       if (!ciphertext || (type !== "msmsg" && !isEncType(type))) continue;
+      const part: GroupRootKeyPart | undefined = !isRootKey
+        ? undefined
+        : encs.length === 2 && index === 0
+          ? "sender-key"
+          : "content";
       const result =
         type === "msmsg"
-          ? await this.decryptBot(node, ciphertext, source)
-          : await this.decryptEnc(enc, type, ciphertext, source);
+          ? part
+            ? this.mismatch(source, "bot")
+            : await this.decryptBot(node, ciphertext, source)
+          : await this.decryptEnc(enc, type, ciphertext, source, part);
+      if (result.status === "mismatch") return result;
       if (result.status !== "decrypted") failure = result;
       else if (type === "skmsg" || !hasGroupContent) content = result;
     }
@@ -149,6 +170,7 @@ export class MessageDecryptor {
     type: EncType,
     ciphertext: Uint8Array,
     source: MessageSource,
+    part?: GroupRootKeyPart,
   ): Promise<DecryptResult> {
     const { from, sender } = source;
     let plaintext: Uint8Array;
@@ -161,7 +183,16 @@ export class MessageDecryptor {
       if (!(error instanceof DecryptError)) throw error;
       return this.toFailure(error, enc, source);
     }
-    return this.parseContent(plaintext, type, source);
+    return this.parseContent(plaintext, type, source, part);
+  }
+
+  private mismatch({ id }: MessageSource, what: string): DecryptResult {
+    this.sock.logger?.warn(
+      "[MESSAGE] group root key appdata mismatch",
+      id,
+      what,
+    );
+    return { status: "mismatch" };
   }
 
   private toFailure(
@@ -183,11 +214,11 @@ export class MessageDecryptor {
     plaintext: Uint8Array,
     type: EncType,
     source: MessageSource,
+    part?: GroupRootKeyPart,
   ): Promise<DecryptResult> {
+    let message: proto.Message;
     try {
-      const message = proto.Message.decode(unpadRandomMax16(plaintext));
-      await this.storeSenderKey(message, source);
-      return { status: "decrypted", message };
+      message = proto.Message.decode(unpadRandomMax16(plaintext));
     } catch (error) {
       this.sock.logger?.warn(
         "[MESSAGE] invalid content",
@@ -197,6 +228,16 @@ export class MessageDecryptor {
       );
       return { status: "invalid" };
     }
+    const fits =
+      !part ||
+      fitsGroupRootKeyPart(message, part, {
+        group: source.from,
+        isDirect: type !== "skmsg",
+      });
+    // its sender key is only taken once the payload is known to match the tag
+    if (!fits) return this.mismatch(source, `${type} payload`);
+    await this.storeSenderKey(message, source);
+    return { status: "decrypted", message };
   }
 
   private async storeSenderKey(

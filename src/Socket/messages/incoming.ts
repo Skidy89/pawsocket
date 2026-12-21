@@ -3,6 +3,7 @@ import type * as proto from "../../../WAProto";
 import {
   getChild,
   getChildren,
+  isGroupJid,
   isUserJid,
   jidNormalizedUser,
   KeyedMutex,
@@ -21,6 +22,10 @@ import {
   type MessageSource,
   type ReceivedMessage,
 } from "./decrypt";
+import {
+  isGroupRootKeyMessage,
+  parseGroupRootKeyMessage,
+} from "./group-root-key";
 import { isIgnoredMessage } from "./ignored";
 import { BotOrphans } from "./orphans";
 import { Receipts } from "./receipts";
@@ -248,6 +253,10 @@ export class Messages {
     if (!incoming) {
       return { node, result: { status: "invalid" }, incoming: undefined };
     }
+    if (isGroupJid(source.from) && isGroupRootKeyMessage(incoming.message)) {
+      this.emitGroupRootKey(incoming);
+      return { node, result, incoming: undefined };
+    }
     await this.learnMigration(incoming);
     await this.sock.appState.syncer.receive(incoming);
     return { node, result, incoming };
@@ -266,6 +275,32 @@ export class Messages {
   private emitMessage(incoming: IncomingMessage) {
     try {
       this.sock.emit("message", incoming);
+    } catch (error) {
+      this.sock.reportError(error);
+    }
+  }
+
+  /** never shown in the chat nor stored with the messages: it holds group keys */
+  private emitGroupRootKey({ key, message, timestamp }: IncomingMessage) {
+    const content = parseGroupRootKeyMessage(message);
+    if (content?.type === "share" && !content.entries.length) {
+      this.sock.logger?.warn(
+        "[MESSAGE] group root key share without a valid key",
+        key.id,
+      );
+      return;
+    }
+    if (!content) return;
+    try {
+      this.sock.emit("group-root-key", {
+        id: key.id,
+        group: key.remoteJid,
+        sender: key.senderJid,
+        senderAlt: key.senderAlt,
+        fromMe: key.fromMe,
+        timestamp,
+        content,
+      });
     } catch (error) {
       this.sock.reportError(error);
     }
@@ -324,6 +359,7 @@ export class Messages {
           break;
         case "deferred":
         case "unsupported":
+        case "mismatch":
           this.sock.sendAck(node);
           break;
       }
