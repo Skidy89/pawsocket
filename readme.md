@@ -10,6 +10,15 @@
 Pawsocket is a bun based whatsapp socket using the new feature [Bun Aot](https://bun.com/docs/compiler/aot)
 This library is intended for users who want **raw speed** and **low memory usage** without migrating to Rust or Go
 
+## Install
+
+you can install it via bun
+
+```bash
+bun i @skidy89/pawsocket
+```
+
+
 ## Before you use it
 
 This library is still new, bugs and breaking changes may occur between versions
