@@ -48,5 +48,10 @@ export const resolveAddresses = async (
   lidMapping: LidMapping,
 ): Promise<DeviceAddress[]> => {
   await lidMapping.preload(jids);
-  return Promise.all(jids.map((jid) => resolveAddress(jid, lidMapping)));
+  const pending = jids.map((jid) => resolveAddress(jid, lidMapping));
+  const addresses: DeviceAddress[] = [];
+  for (const address of await Promise.all(pending)) {
+    addresses.push({ current: address.current, previous: address.previous });
+  }
+  return addresses;
 };

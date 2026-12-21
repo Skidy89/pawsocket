@@ -106,12 +106,9 @@ export class AppState {
   async star(key: MessageRef, starred: boolean) {
     const chat = await this.chatOf(key.remoteJid);
     await this.push([
-      appStateSetting(
-        "regular_high",
-        2,
-        ["star", ...messageIndex(chat, key)],
-        { starAction: { starred } },
-      ),
+      appStateSetting("regular_high", 2, ["star", ...messageIndex(chat, key)], {
+        starAction: { starred },
+      }),
     ]);
   }
 

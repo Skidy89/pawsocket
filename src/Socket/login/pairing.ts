@@ -17,11 +17,14 @@ export class Pairing {
   stop() {
     this.qrRotation?.stop();
     this.qrRotation = null;
+    this.sock.pairingCode.stop();
   }
 
   private onPairDevice(node: BinaryNode) {
     this.sock.sendNode(iqResult(node));
     this.stop();
+    // someone may be typing a code in
+    if (this.sock.pairingCode.resume()) return;
     const { auth, config } = this.sock;
     this.qrRotation = rotateQrs(
       getPairDeviceRefs(node),
@@ -47,7 +50,13 @@ export class Pairing {
       this.sock.abandonPairing(4401, "Pairing failed");
       return;
     }
-    await this.sock.updateCreds(paired.creds);
+    const { account, signalIdentities, me } = paired.creds;
+    await this.sock.updateCreds({
+      account,
+      signalIdentities,
+      me,
+      pairing: {},
+    });
     this.sock.sendNode(paired.reply);
     this.sock.logger?.log("[PAIR] paired as", paired.jid);
   }

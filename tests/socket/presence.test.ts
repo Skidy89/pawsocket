@@ -66,9 +66,7 @@ describe("receiving", () => {
   });
 
   test("typing, recording and stopping", () => {
-    expect(
-      chatState({ from: USER }, { tag: "composing", attrs: {} }),
-    ).toEqual({
+    expect(chatState({ from: USER }, { tag: "composing", attrs: {} })).toEqual({
       type: "chat-state",
       jid: USER,
       participant: USER,

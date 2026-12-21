@@ -83,7 +83,6 @@ const chatStateNode = (state: ChatState): BinaryNode => {
   };
 };
 
-
 export class Presence {
   private readonly subscribed = new Set<string>();
   private isOnline: boolean | undefined;
@@ -98,7 +97,6 @@ export class Presence {
       this.handOut(parseChatState(node)),
     );
   }
-
 
   async setOnline(isOnline: boolean) {
     await this.sock.whileOpen(async () => this.sendAvailability(isOnline));

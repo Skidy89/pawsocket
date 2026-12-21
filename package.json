@@ -17,6 +17,7 @@
     "build": "bun scripts/build-aot.ts",
     "build:bin": "bun compile ./example/_live.ts --outfile ./out/pawsocket --trim --minify --disallow-code-generation-from-strings=strict",
     "aot:explain": "bun compile ./example/_live.ts --outfile ./out/pawsocket-explain --explain",
+    "aot:explain:all": "bun compile ./example/_live.ts --outfile ./out/pawsocket-explain --explain=json",
     "proto:extract": "bunx proto-extract",
     "proto:gen": "bun scripts/impl-proto.ts",
     "stanzas:gen": "bun scripts/gen-stanzas.ts",

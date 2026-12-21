@@ -10,6 +10,8 @@ import {
   type SignalKeyTypes,
 } from "./login";
 
+const MIN_TRANSACTION_READS = 8;
+
 /** the sessions in use: two sockets with the same one would corrupt it */
 const inUse = new Set<string>();
 
@@ -101,10 +103,15 @@ const openAuthState = (db: Database, onClosed: () => void): AuthState => {
       async get<T extends SignalKeyType>(type: T, ids: string[]) {
         ensureOpen();
         const out = new Map<string, SignalKeyTypes[T]>();
-        for (const id of ids) {
-          const row = readKey.get(type, id);
-          if (row) out.set(id, keyCodecs[type].decode(row.value));
-        }
+        const read = () => {
+          for (const id of ids) {
+            const row = readKey.get(type, id);
+            if (row) out.set(id, keyCodecs[type].decode(row.value));
+          }
+        };
+        // outside a transaction, SQLite locks the file again for every read
+        if (ids.length >= MIN_TRANSACTION_READS) db.transaction(read)();
+        else read();
         return out;
       },
       async set(data) {

@@ -39,7 +39,7 @@ export const encodeCreds = (creds: AuthCreds): Uint8Array =>
     nextPreKeyId: creds.nextPreKeyId,
     firstUnuploadedPreKeyId: creds.firstUnuploadedPreKeyId,
     nctSalt: creds.nctSalt,
-  } satisfies Record<keyof AuthCreds, unknown>).finish();
+  } satisfies Omit<Record<keyof AuthCreds, unknown>, "pairing">).finish();
 
 export const decodeCreds = (bytes: Uint8Array): AuthCreds => {
   const saved = authproto.Creds.decode(bytes);
@@ -75,6 +75,7 @@ export const decodeCreds = (bytes: Uint8Array): AuthCreds => {
     nextPreKeyId: saved.nextPreKeyId,
     firstUnuploadedPreKeyId: saved.firstUnuploadedPreKeyId,
     nctSalt: saved.nctSalt,
+    pairing: {},
   };
 };
 

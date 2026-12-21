@@ -8306,13 +8306,13 @@ export const ADVKeyIndexList: MessageFns<ADVKeyIndexList> = {
             }
 
             if (tag === 34) {
-              if (message.validIndexes === undefined) {
-                message.validIndexes = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.validIndexes!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.validIndexes =
+                message.validIndexes === undefined
+                  ? list
+                  : message.validIndexes.concat(list);
 
               continue;
             }
@@ -12275,13 +12275,13 @@ export const BotCapabilityMetadata: MessageFns<BotCapabilityMetadata> = {
             }
 
             if (tag === 10) {
-              if (message.capabilities === undefined) {
-                message.capabilities = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.capabilities!.push(reader.int32() as any);
-              }
+              const list: any[] = [];
+              while (reader.pos < end2) list.push(reader.int32());
+              message.capabilities =
+                message.capabilities === undefined
+                  ? list
+                  : message.capabilities.concat(list);
 
               continue;
             }
@@ -15208,13 +15208,11 @@ export const BotModeSelectionMetadata: MessageFns<BotModeSelectionMetadata> = {
             }
 
             if (tag === 10) {
-              if (message.mode === undefined) {
-                message.mode = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.mode!.push(reader.int32() as any);
-              }
+              const list: any[] = [];
+              while (reader.pos < end2) list.push(reader.int32());
+              message.mode =
+                message.mode === undefined ? list : message.mode.concat(list);
 
               continue;
             }
@@ -15232,13 +15230,13 @@ export const BotModeSelectionMetadata: MessageFns<BotModeSelectionMetadata> = {
             }
 
             if (tag === 18) {
-              if (message.overrideMode === undefined) {
-                message.overrideMode = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.overrideMode!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.overrideMode =
+                message.overrideMode === undefined
+                  ? list
+                  : message.overrideMode.concat(list);
 
               continue;
             }
@@ -19307,13 +19305,13 @@ export const ClientPayload: MessageFns<ClientPayload> = {
             }
 
             if (tag === 114) {
-              if (message.shards === undefined) {
-                message.shards = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.shards!.push(reader.int32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.int32());
+              message.shards =
+                message.shards === undefined
+                  ? list
+                  : message.shards.concat(list);
 
               continue;
             }
@@ -22226,13 +22224,13 @@ export const ContextInfo: MessageFns<ContextInfo> = {
             }
 
             if (tag === 658) {
-              if (message.experienceIds === undefined) {
-                message.experienceIds = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.experienceIds!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.experienceIds =
+                message.experienceIds === undefined
+                  ? list
+                  : message.experienceIds.concat(list);
 
               continue;
             }
@@ -22266,13 +22264,13 @@ export const ContextInfo: MessageFns<ContextInfo> = {
             }
 
             if (tag === 682) {
-              if (message.sourceExperienceIds === undefined) {
-                message.sourceExperienceIds = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.sourceExperienceIds!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.sourceExperienceIds =
+                message.sourceExperienceIds === undefined
+                  ? list
+                  : message.sourceExperienceIds.concat(list);
 
               continue;
             }
@@ -26201,13 +26199,13 @@ export const DeviceCapabilities_ReverseHistorySync: MessageFns<DeviceCapabilitie
               }
 
               if (tag === 10) {
-                if (message.enabledProducts === undefined) {
-                  message.enabledProducts = [];
-                }
                 const end2 = reader.uint32() + reader.pos;
-                while (reader.pos < end2) {
-                  message.enabledProducts!.push(reader.int32() as any);
-                }
+                const list: any[] = [];
+                while (reader.pos < end2) list.push(reader.int32());
+                message.enabledProducts =
+                  message.enabledProducts === undefined
+                    ? list
+                    : message.enabledProducts.concat(list);
 
                 continue;
               }
@@ -26440,13 +26438,13 @@ export const DeviceListMetadata: MessageFns<DeviceListMetadata> = {
             }
 
             if (tag === 26) {
-              if (message.senderKeyIndexes === undefined) {
-                message.senderKeyIndexes = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.senderKeyIndexes!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.senderKeyIndexes =
+                message.senderKeyIndexes === undefined
+                  ? list
+                  : message.senderKeyIndexes.concat(list);
 
               continue;
             }
@@ -26496,13 +26494,13 @@ export const DeviceListMetadata: MessageFns<DeviceListMetadata> = {
             }
 
             if (tag === 82) {
-              if (message.recipientKeyIndexes === undefined) {
-                message.recipientKeyIndexes = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.recipientKeyIndexes!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.recipientKeyIndexes =
+                message.recipientKeyIndexes === undefined
+                  ? list
+                  : message.recipientKeyIndexes.concat(list);
 
               continue;
             }
@@ -34987,13 +34985,13 @@ export const Message_AppStateSyncKeyFingerprint: MessageFns<Message_AppStateSync
               }
 
               if (tag === 26) {
-                if (message.deviceIndexes === undefined) {
-                  message.deviceIndexes = [];
-                }
                 const end2 = reader.uint32() + reader.pos;
-                while (reader.pos < end2) {
-                  message.deviceIndexes!.push(reader.uint32());
-                }
+                const list: number[] = [];
+                while (reader.pos < end2) list.push(reader.uint32());
+                message.deviceIndexes =
+                  message.deviceIndexes === undefined
+                    ? list
+                    : message.deviceIndexes.concat(list);
 
                 continue;
               }
@@ -41029,13 +41027,13 @@ export const Message_ImageMessage: MessageFns<Message_ImageMessage> = {
             }
 
             if (tag === 178) {
-              if (message.scanLengths === undefined) {
-                message.scanLengths = [];
-              }
               const end2 = reader.uint32() + reader.pos;
-              while (reader.pos < end2) {
-                message.scanLengths!.push(reader.uint32());
-              }
+              const list: number[] = [];
+              while (reader.pos < end2) list.push(reader.uint32());
+              message.scanLengths =
+                message.scanLengths === undefined
+                  ? list
+                  : message.scanLengths.concat(list);
 
               continue;
             }
@@ -69063,13 +69061,13 @@ export const SyncActionValue_LabelReorderingAction: MessageFns<SyncActionValue_L
               }
 
               if (tag === 10) {
-                if (message.sortedLabelIds === undefined) {
-                  message.sortedLabelIds = [];
-                }
                 const end2 = reader.uint32() + reader.pos;
-                while (reader.pos < end2) {
-                  message.sortedLabelIds!.push(reader.int32());
-                }
+                const list: number[] = [];
+                while (reader.pos < end2) list.push(reader.int32());
+                message.sortedLabelIds =
+                  message.sortedLabelIds === undefined
+                    ? list
+                    : message.sortedLabelIds.concat(list);
 
                 continue;
               }
@@ -72209,13 +72207,13 @@ export const SyncActionValue_StatusPrivacyAction: MessageFns<SyncActionValue_Sta
               }
 
               if (tag === 50) {
-                if (message.modes === undefined) {
-                  message.modes = [];
-                }
                 const end2 = reader.uint32() + reader.pos;
-                while (reader.pos < end2) {
-                  message.modes!.push(reader.int32() as any);
-                }
+                const list: any[] = [];
+                while (reader.pos < end2) list.push(reader.int32());
+                message.modes =
+                  message.modes === undefined
+                    ? list
+                    : message.modes.concat(list);
 
                 continue;
               }

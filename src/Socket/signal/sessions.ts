@@ -332,9 +332,10 @@ export class SignalSessions {
       { jid: string; address: DeviceAddress }
     >();
     const addresses = await resolveAddresses(jids, this.sock.lidMapping);
-    for (const [index, address] of addresses.entries()) {
+    for (let index = 0; index < addresses.length; index++) {
+      const address = addresses[index];
       const jid = jids[index];
-      if (jid !== undefined && !byAddress.has(address.current)) {
+      if (address && jid !== undefined && !byAddress.has(address.current)) {
         byAddress.set(address.current, { jid, address });
       }
     }

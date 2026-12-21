@@ -89,7 +89,11 @@ export class Notifications {
         }
         break;
       case "w:gp2":
-        await this.sock.groups.apply(from, notification.updates);
+        await this.sock.groups.apply(
+          from,
+          notification.updates,
+          notification.author,
+        );
         break;
       case "mex": {
         const group = changedGroup(notification.data);
@@ -108,6 +112,13 @@ export class Notifications {
         break;
       case "server_sync":
         await this.sock.appState.syncer.announced(notification.collections);
+        break;
+      case "link_code_companion_reg":
+        if (notification.stage === "primary_hello") {
+          this.sock.pairingCode
+            .onHello(node)
+            .catch((error) => this.sock.reportError(error));
+        }
         break;
       case "privacy_token":
         await this.sock.tcTokens.storeFromBinaryNode(

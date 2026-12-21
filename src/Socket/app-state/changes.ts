@@ -106,9 +106,7 @@ const parseAction = (
   const [name, first, second] = index;
   if (name === "setting_pushName") {
     const pushName = value.pushNameSetting?.name;
-    return pushName && isSet
-      ? { type: "push-name", name: pushName }
-      : UNKNOWN;
+    return pushName && isSet ? { type: "push-name", name: pushName } : UNKNOWN;
   }
   if (name === "favorites") {
     return {
@@ -219,7 +217,8 @@ const parseAction = (
 };
 
 export const toChange = (mutation: Mutation): AppStateChange => {
-  const isRemoval = mutation.operation === proto.SyncdMutation_SyncdOperation.REMOVE;
+  const isRemoval =
+    mutation.operation === proto.SyncdMutation_SyncdOperation.REMOVE;
   const { index, value } = mutation;
   return {
     action: parseAction(mutation, !isRemoval),

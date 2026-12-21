@@ -151,13 +151,14 @@ export class SavedCache<V extends object> {
 
   private loadEpoch(storage: CacheStorage<V>): Promise<string> {
     if (this.epoch) return this.epoch;
-    const loading = storage
-      .read([EPOCH_ID])
-      .then((stored) => stored.get(EPOCH_ID)?.epoch ?? "")
-      .catch((error: unknown) => {
-        if (this.epoch === loading) this.epoch = undefined;
-        throw error;
-      });
+    const read = async () => {
+      const stored = await storage.read([EPOCH_ID]);
+      return stored.get(EPOCH_ID)?.epoch ?? "";
+    };
+    const loading = read().catch((error: unknown) => {
+      if (this.epoch === loading) this.epoch = undefined;
+      throw error;
+    });
     this.epoch = loading;
     return loading;
   }

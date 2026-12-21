@@ -91,9 +91,30 @@ const replaceOrFail = (code: string, from: string | RegExp, to: string) => {
   return replaced;
 };
 
+const PACKED_LOOP =
+  /if \(message\.(\w+) === undefined\) \{\s*message\.\1 = \[\];\s*\}(\s*)const end2 = reader\.uint32\(\) \+ reader\.pos;\s*while \(reader\.pos < end2\) \{\s*message\.\1!\.push\((reader\.\w+\(\))( as any)?\);\s*\}/g;
+
+const optimizePacked = (code: string) => {
+  const out = code.replace(
+    PACKED_LOOP,
+    (_, name: string, indent: string, read: string, cast?: string) =>
+      [
+        "const end2 = reader.uint32() + reader.pos;",
+        `const list: ${cast ? "any" : "number"}[] = [];`,
+        `while (reader.pos < end2) list.push(${read});`,
+        `message.${name} = message.${name} === undefined ? list : message.${name}.concat(list);`,
+      ].join(indent),
+  );
+  if (/while \(reader\.pos < end2\) \{/.test(out)) {
+    throw new Error("ts-proto writes packed fields in another way");
+  }
+  return out;
+};
+
 /**
  * Makes `decode` fast in a compiled program:
  * - it uses our typed reader, which already returns 64-bit integers as `Long`
+ * - packed fields are read into a list of their own, not through the message
  * - `bytes` fields keep the reader's view instead of copying it
  * - ts-proto counts nested messages in a field it adds to the reader, which
  *   hides the reader's shape from the compiler; decoding is synchronous, so a
@@ -112,8 +133,9 @@ const optimizeForAot = (code: string) => {
     /Long\.fromString\((reader\.\w+\(\))\.toString\(\)(?:, true)?\)/g,
     "$1",
   );
+
   return replaceOrFail(
-    out,
+    optimizePacked(out),
     /^export const protobufPackage/gm,
     "let decodeDepth = 0;\n\nexport const protobufPackage",
   );

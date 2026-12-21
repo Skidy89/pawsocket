@@ -22,7 +22,7 @@ import {
 import { hashDevices } from "../devices";
 import { isMe } from "../lid";
 import { MessageRefusedError } from "../queries";
-import { DeletedDeviceError } from "../signal";
+import { DeletedDeviceError, type Plaintext } from "../signal";
 import type { Socket } from "../socket";
 import { buildButtonsContent } from "./build-buttons";
 import { buildContent, buildText } from "./build-content";
@@ -833,12 +833,11 @@ export class SendingSocket {
     );
     const ready = recipients.filter(({ jid }) => !failed.has(jid));
     try {
-      const encrypted = await this.sock.sessions.encryptMany(
-        ready.map(({ jid, content }) => ({
-          jid,
-          plaintext: padRandomMax16(content),
-        })),
-      );
+      const items: Plaintext[] = [];
+      for (const { jid, content } of ready) {
+        items.push({ jid, plaintext: padRandomMax16(content) });
+      }
+      const encrypted = await this.sock.sessions.encryptMany(items);
       for (const [index, { jid }] of ready.entries()) {
         const result = encrypted[index] ?? new Error("No result");
         if (result instanceof Error) failed.set(jid, result);

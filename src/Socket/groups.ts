@@ -30,6 +30,13 @@ export interface GroupSettings {
   ephemeralDuration?: number;
 }
 
+export interface GroupSettingsUpdate {
+  group: string;
+  action: GroupUpdate["action"];
+  participants?: GroupParticipant[];
+  author?: string;
+}
+
 /** a setting, and the tags that turn it on and off */
 const TOGGLES = [
   ["announcement", "announcement", "not_announcement"],
@@ -69,15 +76,17 @@ const settingNodes = (settings: GroupSettings): BinaryNode[] => {
   return nodes;
 };
 
-const isIn = (
-  participants: readonly GroupParticipant[],
-  { jid }: GroupParticipant,
-) => participants.some((other) => areJidsSameUser(other.jid, jid));
+const isIn = (participants: readonly GroupParticipant[], jid: string) => {
+  for (const other of participants) {
+    if (areJidsSameUser(other.jid, jid)) return true;
+  }
+  return false;
+};
 
 const without = (
   participants: readonly GroupParticipant[],
   removed: readonly GroupParticipant[],
-) => participants.filter((participant) => !isIn(removed, participant));
+) => participants.filter((participant) => !isIn(removed, participant.jid));
 
 const applyUpdate = (info: GroupInfo, update: GroupUpdate): boolean => {
   switch (update.action) {
@@ -94,20 +103,25 @@ const applyUpdate = (info: GroupInfo, update: GroupUpdate): boolean => {
     case "promote":
     case "demote": {
       const role = update.action === "promote" ? "admin" : undefined;
-      info.participants = info.participants.map((participant) =>
-        isIn(update.participants, participant)
-          ? {
-              jid: participant.jid,
-              lid: participant.lid,
-              pn: participant.pn,
-              username: participant.username,
-              displayName: participant.displayName,
-              role,
-              label: participant.label,
-              joinTime: participant.joinTime,
-            }
-          : participant,
-      );
+      const participants: GroupParticipant[] = [];
+      for (const participant of info.participants) {
+        const { jid } = participant;
+        participants.push(
+          isIn(update.participants, jid)
+            ? {
+                jid,
+                lid: participant.lid,
+                pn: participant.pn,
+                username: participant.username,
+                displayName: participant.displayName,
+                role,
+                label: participant.label,
+                joinTime: participant.joinTime,
+              }
+            : participant,
+        );
+      }
+      info.participants = participants;
       return true;
     }
     case "subject":
@@ -295,7 +309,10 @@ export class Groups {
         error instanceof QueryError &&
         NO_ACCESS_CODES.has(error.code)
       ) {
-        this.unavailable.set(group, error);
+        this.unavailable.set(
+          group,
+          new QueryError(error.code, error.text, error.node),
+        );
       }
       throw error;
     } finally {
@@ -303,10 +320,13 @@ export class Groups {
     }
   }
 
-  async apply(group: string, updates: readonly GroupUpdate[]) {
+  async apply(group: string, updates: readonly GroupUpdate[], author?: string) {
     this.pending.delete(group);
     await this.cache.getMany([group]);
-    for (const update of updates) this.applyOne(group, update);
+    for (const update of updates) {
+      this.applyOne(group, update);
+      this.sock.emit("group-update", { group, author, action: update.action });
+    }
     await this.cache.flush();
   }
 

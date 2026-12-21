@@ -2,29 +2,38 @@ import { makeSocket } from "../src/index";
 import qrc from "qrcode-terminal";
 import { format } from "util";
 
-
 const sock = makeSocket({
   id: "example",
   authType: "sqlite", // always perserve the session in a sqlite database, unless you dont compile it
   features: [
+    // recommended features for a bot
     "OptimalCache",
     "EagerOffline",
     "BatchedWrites",
     "BetterReconnect",
-    "saveMessages",
   ],
   defaultSyncType: "full",
+  browser: ["Paw socket", "Chrome", "1.0.0"],
+  browserDisplay: "Chrome (Windows)",
 });
-sock.on("qr", (qr) => qrc.generate(qr, { small: true }));
+sock.on("qr", async (qr) => {
+  //const d = await sock.requestPairingCode("");
+  //console.log("[pairing code]", d);
+  qrc.generate(qr, { small: true });
+});
+
 sock.on("ready", () => console.log("[ready] logged in"));
 sock.on("message", async (msg) => {
   console.log("[message]", msg.key, format(msg.message));
-  const content = msg.message?.conversation ?? msg.message?.extendedTextMessage?.text;
+  const content =
+    msg.message?.conversation ?? msg.message?.extendedTextMessage?.text;
   if (content?.toLowerCase() === "ping") {
     await sock.sendMessage(msg.key.remoteJid!, { text: "pong" });
   }
   if (content?.toLowerCase() === "media") {
-    const fetchedStream = await fetch("https://wallpaperaccess.com/full/317501.jpg");
+    const fetchedStream = await fetch(
+      "https://wallpaperaccess.com/full/317501.jpg",
+    );
     const stream = await fetchedStream.blob();
     await sock.sendMessage(msg.key.remoteJid!, {
       image: stream,
@@ -40,12 +49,22 @@ sock.on("message", async (msg) => {
       features: ["OptimalCache", "EagerOffline", "BatchedWrites"],
     });
     await d.connect();
-    d.on("qr", (qr) => qrc.generate(qr, { small: true }));
+    d.on("qr", async () => {
+      const qrc = await d.requestPairingCode(
+        msg.key.senderAlt! || msg.key.senderJid || msg.key.remoteJid,
+      );
+      await sock.sendMessage(msg.key.remoteJid!, {
+        text: `${qrc}`,
+      });
+    });
     d.on("ready", async () => {
       console.log("[subbot ready]");
       await d.sendMessage(msg.key.remoteJid!, { text: "hello from subbot" });
     });
   }
+});
+sock.on("group-update", (update) => {
+  console.log("[group update]", update);
 });
 
 try {

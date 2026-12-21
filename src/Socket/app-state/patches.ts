@@ -69,13 +69,13 @@ const advance = async (
   for (const [indexMac, mutation] of sets) {
     entries.set(indexMac, toEntry(mutation, current.generation));
   }
-  const hash = updateHash(
-    hashOf(current),
-    Array.from(stored.values(), ({ valueMac }) =>
-      Buffer.from(valueMac, "base64"),
-    ),
-    Array.from(sets.values(), ({ valueMac }) => valueMac),
-  );
+  const removed: Buffer[] = [];
+  for (const entry of stored.values()) {
+    removed.push(Buffer.from(entry.valueMac, "base64"));
+  }
+  const added: Buffer[] = [];
+  for (const mutation of sets.values()) added.push(mutation.valueMac);
+  const hash = updateHash(hashOf(current), removed, added);
   return {
     hash,
     entries,

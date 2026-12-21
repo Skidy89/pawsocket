@@ -32,9 +32,11 @@ export const openFastest = (
       callbacks.onOpen(ws);
     };
     ws.onerror = () => {};
-    ws.onclose = ({ code, reason }) => {
+    ws.onclose = (event) => {
       if (done || ++failed < urls.length) return;
       done = true;
+      const code = Number(event.code);
+      const reason = String(event.reason);
       callbacks.onFail(
         new Error(`Could not connect (${code}${reason ? `: ${reason}` : ""})`),
       );

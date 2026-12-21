@@ -187,7 +187,10 @@ describe("receiving", () => {
     );
     const name = await setup({ collection: "critical_block" });
     name.phone.change([
-      { index: ["setting_pushName"], value: { pushNameSetting: { name: "Z" } } },
+      {
+        index: ["setting_pushName"],
+        value: { pushNameSetting: { name: "Z" } },
+      },
     ]);
     await name.sock.appState.sync();
     expect(name.sock.auth.creds.me?.name).toBe("Z");
@@ -409,7 +412,9 @@ describe("sending", () => {
 
   test("without keys it says so", async () => {
     const { sock } = await setup({ hasKeys: false });
-    await expect(sock.appState.mute(CHAT, true)).rejects.toThrow("hasn't shared");
+    await expect(sock.appState.mute(CHAT, true)).rejects.toThrow(
+      "hasn't shared",
+    );
   });
 });
 

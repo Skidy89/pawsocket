@@ -52,3 +52,8 @@ export const getBinaryContent = (node: BinaryNode | undefined) => {
   if (typeof content === "string") return Buffer.from(content, "utf-8");
   return undefined;
 };
+
+export const getChildBuffer = (
+  node: BinaryNode | undefined,
+  tag: string,
+): Buffer | undefined => getBinaryContent(getChild(node, tag));

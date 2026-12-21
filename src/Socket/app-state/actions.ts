@@ -48,7 +48,6 @@ const participantOf = (chat: string, key: MessageRef) => {
   return jidNormalizedUser(author);
 };
 
-
 export const messageIndex = (chat: string, key: MessageRef) => {
   if (!key.id) throw new Error("A message needs its id");
   return [

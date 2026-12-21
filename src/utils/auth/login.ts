@@ -30,6 +30,17 @@ export interface AuthCreds {
   firstUnuploadedPreKeyId?: number;
   /** makes the `<cstoken>` for contacts who gave us no trusted contact token */
   nctSalt?: Buffer;
+  pairing: PairingState;
+}
+
+export interface PairingState {
+  pairingEphemeralKeyPair?: KeyPair;
+  pairingCode?: string;
+  pairRef?: Buffer;
+  pairAttempts?: number;
+  /** the account that is to enter the code */
+  phone?: string;
+  requestedAt?: number;
 }
 
 export interface DeviceList {
@@ -166,6 +177,9 @@ export const applyCreds = (creds: AuthCreds, update: Partial<AuthCreds>) => {
       case "nctSalt":
         creds.nctSalt = update.nctSalt;
         break;
+      case "pairing":
+        creds.pairing = update.pairing ?? creds.pairing;
+        break;
       default:
         key satisfies never;
     }
@@ -195,5 +209,6 @@ export const initAuthCreds = (): AuthCreds => {
     lastAccountSyncTimestamp: undefined,
     nextPreKeyId: undefined,
     firstUnuploadedPreKeyId: undefined,
+    pairing: {},
   };
 };

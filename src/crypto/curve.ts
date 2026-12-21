@@ -3,9 +3,10 @@ import {
   createCipheriv,
   createDecipheriv,
   hkdfSync,
-  pbkdf2Sync,
+  pbkdf2,
   randomBytes,
 } from "node:crypto";
+import { promisify } from "node:util";
 import {
   calculateAgreement,
   generateKeyPair,
@@ -227,6 +228,11 @@ export function hkdf(
   );
 }
 
-export function derivePairingCodeKey(pairingCode: string, salt: Buffer) {
-  return pbkdf2Sync(pairingCode, salt, 2 << 16, 32, "sha256");
+const pbkdf2Async = promisify(pbkdf2);
+
+export function derivePairingCodeKey(
+  pairingCode: string,
+  salt: Buffer,
+): Promise<Buffer> {
+  return pbkdf2Async(pairingCode, salt, 2 << 16, 32, "sha256");
 }

@@ -14,6 +14,7 @@ import {
   getChild,
   isLidJid,
   isPnJid,
+  jidNormalizedUser,
   MessageTagGenerator,
   NOISE_WA_HEADER,
   NoiseHandshake,
@@ -29,11 +30,11 @@ import type { proto, WAMessage } from "../defaults";
 import { logUnhandledError, Logger } from "../logger";
 import { AppState, type AppStateUpdate } from "./app-state";
 import { DeviceLists } from "./devices";
-import { Groups } from "./groups";
+import { Groups, type GroupSettingsUpdate } from "./groups";
 import { registerConnectionHandlers, type LoginInfo } from "./handlers";
 import type { GroupHistory, HistorySync } from "./history";
 import { LidLookup, LidMapping, type LidPnUpdate } from "./lid";
-import { Pairing } from "./login";
+import { Pairing, PairingCode } from "./login";
 import {
   MediaConn,
   Messages,
@@ -76,6 +77,7 @@ export type SocketEvents = {
   "group-history": [history: GroupHistory];
   "lid-mapping": [updates: LidPnUpdate[]];
   "app-state": [update: AppStateUpdate];
+  "group-update": [update: GroupSettingsUpdate];
   presence: [update: PresenceUpdate];
   offline: [info: { count: number }];
   close: [info: { code: number; reason: string; willReconnect: boolean }];
@@ -115,6 +117,7 @@ export class Socket extends EventEmitter<SocketEvents> {
   readonly nodes = new NodeRouter((error) => this.reportError(error));
 
   readonly pairing: Pairing;
+  readonly pairingCode: PairingCode;
   readonly prekeys: PreKeys;
   readonly sessions: SignalSessions;
   readonly senderKeys: SenderKeys;
@@ -171,6 +174,7 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.devices = new DeviceLists(this);
     this.groups = new Groups(this);
     this.pairing = new Pairing(this);
+    this.pairingCode = new PairingCode(this);
     this.prekeys = new PreKeys(this);
     this.sessions = new SignalSessions(this);
     this.senderKeys = new SenderKeys(this);
@@ -320,8 +324,9 @@ export class Socket extends EventEmitter<SocketEvents> {
               this.drop();
             }
           };
-          ws.onclose = ({ code, reason }) => {
-            if (this.ws === ws) this.onClosed(code, reason);
+          ws.onclose = (event) => {
+            if (this.ws !== ws) return;
+            this.onClosed(Number(event.code), String(event.reason));
           };
           this.logger?.log(
             "[CONNECT] using port",
@@ -372,6 +377,7 @@ export class Socket extends EventEmitter<SocketEvents> {
   async findJid(
     jid: string,
   ): Promise<{ jid?: string; lid?: string } | undefined> {
+    jid = jidNormalizedUser(jid);
     if (isLidJid(jid)) {
       return { jid: await this.lidMapping.getPn(jid), lid: jid };
     }
@@ -479,6 +485,14 @@ export class Socket extends EventEmitter<SocketEvents> {
     } catch (error) {
       this.logger?.warn("[ACK] not sent", toError(error).message);
     }
+  }
+
+  /**
+   * asks the server for a pairing code for `jid`.
+   * jid can be lid or pn *ONLY* if its learned lid {@link Socket.findJid}
+   */
+  requestPairingCode(jid: string, pairCode?: string): Promise<string> {
+    return this.pairingCode.request(jid, pairCode);
   }
 
   /** merges `update` into the creds, saves them, and emits `creds.update` */
@@ -760,10 +774,11 @@ export class Socket extends EventEmitter<SocketEvents> {
       },
       onUpdate: (updates) => {
         // a bit tricky to show the source
+        const source = updates[0]?.source ?? "nowhere";
         this.logger?.log(
           "[LID-MAPPING] learned",
           updates.length,
-          "pairs from " + updates[0]?.source,
+          `pairs from ${source}`,
         );
         try {
           this.emit("lid-mapping", updates);

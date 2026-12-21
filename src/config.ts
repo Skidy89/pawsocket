@@ -119,6 +119,7 @@ export interface SocketConfig {
   logLevel?: LogLevel;
   shouldSyncHistory?: ShouldSyncHistory;
   shouldIgnoreJid?: ShouldIgnoreJid;
+  browserDisplay?: string;
 }
 
 export interface ResolvedConfig {
@@ -148,6 +149,7 @@ export interface ResolvedConfig {
   logLevel?: LogLevel;
   shouldSyncHistory?: ShouldSyncHistory;
   shouldIgnoreJid?: ShouldIgnoreJid;
+  browserDisplay?: string;
 }
 
 export const DEFAULT_CONFIG = {
@@ -305,6 +307,7 @@ export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
       1,
     ),
     browser: config.browser ?? (DEFAULT_CONFIG.browser as Browser),
+    browserDisplay: config.browserDisplay,
     version: config.version ?? (DEFAULT_CONFIG.version as WAVersion),
     waWebSocketUrls,
     connectTimeoutMs: timerMs(

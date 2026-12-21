@@ -48,13 +48,15 @@ const AD_DOMAINS = new Map([
 
 /** a single-byte token's index, or (dictionary + 1) << 8 | index */
 const TOKENS = new Map<string, number>();
-for (const [index, token] of SINGLE_BYTE_TOKENS.entries()) {
-  if (token) TOKENS.set(token, index);
-}
-for (const [dict, tokens] of DOUBLE_BYTE_TOKENS.entries()) {
-  for (const [index, token] of tokens.entries()) {
-    if (token) TOKENS.set(token, ((dict + 1) << 8) | index);
+const addTokens = (tokens: readonly string[], base: number) => {
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token) TOKENS.set(token, base | index);
   }
+};
+addTokens(SINGLE_BYTE_TOKENS, 0);
+for (let dict = 0; dict < DOUBLE_BYTE_TOKENS.length; dict++) {
+  addTokens(DOUBLE_BYTE_TOKENS[dict] ?? [], (dict + 1) << 8);
 }
 
 const NIBBLE_CHARS = "0123456789-.";
@@ -67,7 +69,9 @@ const packedPairs = (chars: string, last: string) => {
   for (let byte = 0; byte < 256; byte++) {
     const high = at(byte >> 4);
     const low = at(byte & 15);
-    pairs.push(high === undefined || low === undefined ? undefined : high + low);
+    pairs.push(
+      high === undefined || low === undefined ? undefined : high + low,
+    );
   }
   return pairs;
 };
@@ -90,11 +94,18 @@ const isU8 = (text: string) => {
 };
 
 class Reader {
-  pos = 0;
-  constructor(private readonly buf: Buffer) {}
+  private pos: number;
+  private readonly buf: Buffer;
+
+  constructor(buf: Buffer) {
+    this.pos = 0;
+    this.buf = buf;
+  }
 
   byte(): number {
-    const value = this.buf[this.pos++];
+    const { pos } = this;
+    const value = this.buf[pos];
+    this.pos = pos + 1;
     if (value === undefined) throw new Error("Unexpected end of node");
     return value;
   }
@@ -118,7 +129,8 @@ class Reader {
     if (end > this.buf.length) throw new Error("Unexpected end of node");
     this.pos = end;
     for (let i = start; i < end; i++) {
-      if (this.buf[i]! > 0x7f) return utf8.decode(this.buf.subarray(start, end));
+      if (this.buf[i]! > 0x7f)
+        return utf8.decode(this.buf.subarray(start, end));
     }
     return this.buf.toString("latin1", start, end);
   }
@@ -384,7 +396,8 @@ class Writer {
 
   node(node: BinaryNode, depth = 0) {
     if (depth >= MAX_DEPTH) throw new Error("Node nesting too deep");
-    if (typeof node.tag !== "string") throw new Error("node.tag must be a string");
+    if (typeof node.tag !== "string")
+      throw new Error("node.tag must be a string");
     const attrs: Record<string, unknown> =
       node.attrs && typeof node.attrs === "object" ? node.attrs : {};
     const keys = Object.keys(attrs);
