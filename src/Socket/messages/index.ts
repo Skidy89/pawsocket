@@ -3,6 +3,7 @@ export * from "./bot";
 export type * from "./buttons-types";
 export * from "./content";
 export * from "./decrypt";
+export * from "./group-root-key";
 export * from "./incoming";
 export * from "./interactive-utils";
 export * from "./kind";

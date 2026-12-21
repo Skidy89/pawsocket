@@ -43,6 +43,7 @@ import {
   SendingSocket,
   type AnyMediaContent,
   type AnyMessageContent,
+  type GroupRootKeyUpdate,
   type IncomingMessage,
   type IncomingReceipt,
   type MessageOpts,
@@ -75,6 +76,7 @@ export type SocketEvents = {
   notification: [notification: IncomingNotification];
   history: [history: HistorySync];
   "group-history": [history: GroupHistory];
+  "group-root-key": [update: GroupRootKeyUpdate];
   "lid-mapping": [updates: LidPnUpdate[]];
   "app-state": [update: AppStateUpdate];
   "group-update": [update: GroupSettingsUpdate];

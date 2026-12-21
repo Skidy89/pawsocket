@@ -1,5 +1,6 @@
 import type { Message } from "../../../WAProto";
 import { normalizeMessageContent } from "./content";
+import { isGroupRootKeyProtocolType } from "./group-root-key";
 
 export interface MessageKind {
   /** the `type` of the `<message>` */
@@ -59,7 +60,8 @@ export const kindOf = (message: Message): MessageKind => {
       content.pollUpdateMessage ||
       content.pinInChatMessage ||
       content.keepInChatMessage ||
-      content.protocolMessage?.editedMessage
+      content.protocolMessage?.editedMessage ||
+      isGroupRootKeyProtocolType(content.protocolMessage?.type)
     ),
   };
 };
