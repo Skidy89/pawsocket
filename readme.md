@@ -18,12 +18,6 @@ you can install it via bun
 bun i @skidy89/pawsocket
 ```
 
-
-## Before you use it
-
-This library is still new, bugs and breaking changes may occur between versions
-i recommend giving it a try, but avoid **production** for now.
-
 ## Setting up a connection
 
 Setting up is way easier than baileys & zapo, since the lib handles everything for you
