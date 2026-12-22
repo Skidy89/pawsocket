@@ -1,10 +1,9 @@
-export {
-  appStateRemoval,
-  appStateSetting,
-  type LastMessage,
-  type OutgoingChange,
-} from "./actions";
+export * from "./actions";
 export * from "./app-state";
 export * from "./changes";
 export * from "./collections";
+export * from "./crypto";
 export * from "./errors";
+export * from "./patches";
+export * from "./store";
+export * from "./sync";

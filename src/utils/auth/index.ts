@@ -5,6 +5,7 @@ import type { AuthState } from "./login";
 import { makeMemoryAuthState } from "./memory";
 import { makeSqliteAuthState } from "./sqlite";
 
+export * from "./codec";
 export * from "./login";
 export { makeMemoryAuthState } from "./memory";
 export { makeSqliteAuthState } from "./sqlite";

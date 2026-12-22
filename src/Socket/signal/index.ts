@@ -1,5 +1,5 @@
 export * from "./address";
-export type { BatchResult } from "./batch";
+export * from "./batch";
 export * from "./bundles";
 export * from "./errors";
 export * from "./prekeys";

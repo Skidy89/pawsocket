@@ -7,7 +7,8 @@ import type { MessageStore } from "./types";
 export { withBatchedSaves } from "./batched-writes";
 export { makeMemoryMessageStore } from "./memory";
 export { makeSqliteMessageStore } from "./sqlite";
-export type { ListMessagesOptions, MessageStore } from "./types";
+export * from "./codec";
+export * from "./types";
 
 export const resolveMessageStore = (
   config: ResolvedConfig,
