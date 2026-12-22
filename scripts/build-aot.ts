@@ -20,6 +20,7 @@ const build = Bun.spawn(
     process.execPath,
     "build",
     "--library",
+    "target=bun",
     "./src/index.ts",
     "--outdir",
     outdir,
