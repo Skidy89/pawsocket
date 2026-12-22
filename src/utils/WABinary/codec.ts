@@ -62,16 +62,12 @@ for (let dict = 0; dict < DOUBLE_BYTE_TOKENS.length; dict++) {
 const NIBBLE_CHARS = "0123456789-.";
 const HEX_CHARS = "0123456789ABCDEF";
 
-/** each byte's two characters; undefined where a nibble is not a character */
 const packedPairs = (chars: string, last: string) => {
-  const pairs: (string | undefined)[] = [];
-  const at = (nibble: number) => (nibble === 15 ? last : chars[nibble]);
+  const pairs: string[] = [];
+  const at = (nibble: number) => (nibble === 15 ? last : chars.charAt(nibble));
   for (let byte = 0; byte < 256; byte++) {
-    const high = at(byte >> 4);
-    const low = at(byte & 15);
-    pairs.push(
-      high === undefined || low === undefined ? undefined : high + low,
-    );
+    const pair = at(byte >> 4) + at(byte & 15);
+    pairs.push(pair.length === 2 ? pair : "");
   }
   return pairs;
 };
@@ -93,17 +89,24 @@ const isU8 = (text: string) => {
   return true;
 };
 
-class Reader {
-  private pos: number;
-  private readonly buf: Buffer;
+const toNode = (
+  tag: string,
+  attrs: Record<string, string>,
+  content: BinaryNode["content"],
+): BinaryNode => ({ tag, attrs, content });
 
-  constructor(buf: Buffer) {
-    this.pos = 0;
-    this.buf = buf;
+class Reader {
+  private pos = 0;
+  private readonly buf: Uint8Array;
+  private readonly raw: Buffer;
+
+  constructor(raw: Buffer) {
+    this.buf = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+    this.raw = raw;
   }
 
   byte(): number {
-    const { pos } = this;
+    const pos: number = this.pos;
     const value = this.buf[pos];
     this.pos = pos + 1;
     if (value === undefined) throw new Error("Unexpected end of node");
@@ -117,22 +120,23 @@ class Reader {
   }
 
   private bytes(length: number): Buffer {
-    const start = this.pos;
-    this.pos += length;
-    if (this.pos > this.buf.length) throw new Error("Unexpected end of node");
-    return this.buf.subarray(start, this.pos);
-  }
-
-  private text(length: number): string {
-    const start = this.pos;
+    const start: number = this.pos;
     const end = start + length;
     if (end > this.buf.length) throw new Error("Unexpected end of node");
     this.pos = end;
+    return this.raw.subarray(start, end);
+  }
+
+  private text(length: number): string {
+    const { buf } = this;
+    const start: number = this.pos;
+    const end = start + length;
+    if (end > buf.length) throw new Error("Unexpected end of node");
+    this.pos = end;
     for (let i = start; i < end; i++) {
-      if (this.buf[i]! > 0x7f)
-        return utf8.decode(this.buf.subarray(start, end));
+      if (buf[i]! > 0x7f) return utf8.decode(buf.subarray(start, end));
     }
-    return this.buf.toString("latin1", start, end);
+    return this.raw.toString("latin1", start, end);
   }
 
   private binaryLength(tag: number): number {
@@ -152,9 +156,10 @@ class Reader {
     const head = this.byte();
     const pairs = tag === HEX_8 ? HEX_PAIRS : NIBBLE_PAIRS;
     let out = "";
-    for (const byte of this.bytes(head & 0x7f)) {
+    for (let left = head & 0x7f; left > 0; left--) {
+      const byte = this.byte();
       const pair = pairs[byte];
-      if (pair === undefined) throw new Error(`Invalid packed byte ${byte}`);
+      if (!pair) throw new Error(`Invalid packed byte ${byte}`);
       out += pair;
     }
     return head & 0x80 ? out.slice(0, -1) : out;
@@ -166,7 +171,11 @@ class Reader {
   }
 
   /** an attribute value, tag or string body; undefined for LIST_EMPTY */
-  string(tag = this.byte()): string | undefined {
+  string(): string | undefined {
+    return this.stringOf(this.byte());
+  }
+
+  private stringOf(tag: number): string | undefined {
     if (tag > LIST_EMPTY && tag < DICTIONARY_0) return SINGLE_BYTE_TOKENS[tag];
     if (tag === LIST_EMPTY) return undefined;
     if (tag === BINARY_8 || tag === BINARY_20 || tag === BINARY_32) {
@@ -218,7 +227,7 @@ class Reader {
       // eslint-disable-next-line no-restricted-syntax -- attrs is the protocol's open map; a Map would cost every reader
       attrs[key] = this.string() ?? "";
     }
-    if (size % 2) return { tag, attrs };
+    if (size % 2) return toNode(tag, attrs, undefined);
 
     const contentTag = this.byte();
     if (contentTag === LIST_8 || contentTag === LIST_16) {
@@ -226,17 +235,16 @@ class Reader {
       for (let left = this.listSize(contentTag); left > 0; left--) {
         content.push(this.node(depth + 1));
       }
-      return { tag, attrs, content };
+      return toNode(tag, attrs, content);
     }
     if (
       contentTag === BINARY_8 ||
       contentTag === BINARY_20 ||
       contentTag === BINARY_32
     ) {
-      return { tag, attrs, content: this.bytes(this.binaryLength(contentTag)) };
+      return toNode(tag, attrs, this.bytes(this.binaryLength(contentTag)));
     }
-    const content = this.string(contentTag);
-    return content === undefined ? { tag, attrs } : { tag, attrs, content };
+    return toNode(tag, attrs, this.stringOf(contentTag));
   }
 }
 
@@ -259,27 +267,40 @@ export const decodeBinaryNode = (frame: Uint8Array): BinaryNode => {
 };
 
 class Writer {
-  buf = Buffer.allocUnsafe(4096);
-  pos = 0;
+  private pos = 0;
+  private raw: Buffer = Buffer.allocUnsafeSlow(4096);
+  private buf: Uint8Array = new Uint8Array(this.raw.buffer);
+
+  reset() {
+    this.pos = 0;
+  }
+
+  written(): Buffer {
+    return this.raw.subarray(0, this.pos);
+  }
 
   private reserve(bytes: number) {
-    if (this.pos + bytes <= this.buf.length) return;
-    const grown = Buffer.allocUnsafe(
-      Math.max(this.buf.length * 2, this.pos + bytes),
-    );
-    this.buf.copy(grown, 0, 0, this.pos);
-    this.buf = grown;
+    const needed = this.pos + bytes;
+    if (needed <= this.buf.length) return;
+    const grown = Buffer.allocUnsafeSlow(Math.max(this.buf.length * 2, needed));
+    const buf = new Uint8Array(grown.buffer);
+    buf.set(this.buf.subarray(0, this.pos));
+    this.raw = grown;
+    this.buf = buf;
   }
 
   byte(value: number) {
     this.reserve(1);
-    // eslint-disable-next-line no-restricted-syntax -- a byte of a Buffer, not an object key
-    this.buf[this.pos++] = value;
+    const pos: number = this.pos;
+    // eslint-disable-next-line no-restricted-syntax
+    this.buf[pos] = value;
+    this.pos = pos + 1;
   }
 
   private int(value: number, bytes: number) {
-    this.reserve(bytes);
-    this.pos = this.buf.writeUIntBE(value, this.pos, bytes);
+    for (let shift = (bytes - 1) * 8; shift >= 0; shift -= 8) {
+      this.byte((value >>> shift) & 0xff);
+    }
   }
 
   private binaryLength(length: number) {
@@ -302,18 +323,19 @@ class Writer {
     this.pos += bytes.length;
   }
 
-  private raw(text: string, length: number) {
+  private text(text: string, length: number) {
     this.binaryLength(length);
     this.reserve(length);
-    this.pos += this.buf.write(text, this.pos, length, "utf8");
+    this.raw.write(text, this.pos, length, "utf8");
+    this.pos += length;
   }
 
-  private packed(text: string, tag: number, chars: string) {
+  private packed(text: string, tag: number) {
     this.byte(tag);
     this.byte(((text.length + 1) >> 1) | (text.length % 2 ? 0x80 : 0));
     for (let i = 0; i < text.length; i += 2) {
-      const high = chars.indexOf(text[i]!);
-      const low = i + 1 < text.length ? chars.indexOf(text[i + 1]!) : 15;
+      const high = nibbleOf(text.charCodeAt(i));
+      const low = i + 1 < text.length ? nibbleOf(text.charCodeAt(i + 1)) : 15;
       this.byte((high << 4) | low);
     }
   }
@@ -339,18 +361,18 @@ class Writer {
       return;
     }
     if (text.length > PACKED_MAX)
-      return this.raw(text, Buffer.byteLength(text));
+      return this.text(text, Buffer.byteLength(text));
     const token = TOKENS.get(text);
     if (token !== undefined) {
       if (token > 0xff) this.byte(DICTIONARY_0 + (token >> 8) - 1);
       this.byte(token & 0xff);
       return;
     }
-    if (isNibble(text)) return this.packed(text, NIBBLE_8, NIBBLE_CHARS);
-    if (isHex(text)) return this.packed(text, HEX_8, HEX_CHARS);
+    if (isNibble(text)) return this.packed(text, NIBBLE_8);
+    if (isHex(text)) return this.packed(text, HEX_8);
     const length = Buffer.byteLength(text);
     if (length > PACKED_MAX || length > MAX_JID_LENGTH || !this.jid(text)) {
-      this.raw(text, length);
+      this.text(text, length);
     }
   }
 
@@ -400,21 +422,17 @@ class Writer {
       throw new Error("node.tag must be a string");
     const attrs: Record<string, unknown> =
       node.attrs && typeof node.attrs === "object" ? node.attrs : {};
-    const keys = Object.keys(attrs);
-    let attrCount = 0;
-    for (const key of keys) {
-      if (attrs[key] !== undefined && attrs[key] !== null) attrCount++;
+    const pairs: string[] = [];
+    for (const key of Object.keys(attrs)) {
+      const value = attrs[key];
+      if (value === undefined || value === null) continue;
+      pairs.push(key, typeof value === "string" ? value : String(value));
     }
     const { content } = node;
     const hasContent = content !== undefined && content !== null;
-    this.list(1 + attrCount * 2 + (hasContent ? 1 : 0));
+    this.list(1 + pairs.length + (hasContent ? 1 : 0));
     this.string(node.tag);
-    for (const key of keys) {
-      const value = attrs[key];
-      if (value === undefined || value === null) continue;
-      this.string(key);
-      this.string(typeof value === "string" ? value : String(value));
-    }
+    for (const text of pairs) this.string(text);
     if (!hasContent) return;
     if (typeof content === "string") {
       this.string(content);
@@ -428,6 +446,11 @@ class Writer {
     }
   }
 }
+
+const nibbleOf = (code: number) => {
+  if (code >= 65) return code - 55;
+  return code >= 48 ? code - 48 : code - 35;
+};
 
 const isNibble = (text: string) => {
   for (let i = 0; i < text.length; i++) {
@@ -452,10 +475,10 @@ const scratch = new Writer();
  * call; for callers that consume it right away, like the Noise socket.
  */
 export const encodeBinaryNodeInto = (node: BinaryNode): Buffer => {
-  scratch.pos = 0;
+  scratch.reset();
   scratch.byte(0);
   scratch.node(node);
-  return scratch.buf.subarray(0, scratch.pos);
+  return scratch.written();
 };
 
 export const encodeBinaryNode = (node: BinaryNode): Buffer =>

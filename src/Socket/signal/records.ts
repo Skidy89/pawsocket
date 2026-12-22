@@ -29,6 +29,163 @@ export const hasOpenSession = (record: Buffer) => {
   }
   return open;
 };
+
+export interface SessionInfo {
+  registrationId: number | undefined;
+  baseKey: Buffer | undefined;
+}
+
+const RECORD_ENTRY = 2;
+const ENTRY_SESSION = 2;
+const SESSION_REGISTRATION_ID = 1;
+const SESSION_INDEX = 3;
+const INDEX_BASE_KEY = 1;
+const INDEX_CLOSED = 3;
+const WIRE_VARINT = 0;
+const WIRE_64_BIT = 1;
+const WIRE_BYTES = 2;
+const WIRE_32_BIT = 5;
+
+const readFields = (
+  data: Uint8Array,
+  onVarint: (field: number, value: number) => void,
+  onBytes: (field: number, value: Uint8Array) => boolean,
+) => {
+  let pos = 0;
+
+  const varint = () => {
+    let value = 0;
+
+    for (let shift = 0; shift < 64; shift += 7) {
+      const byte = data[pos++];
+
+      if (byte === undefined) {
+        throw new Error("Truncated session record");
+      }
+
+      if (shift < 35) {
+        value += (byte & 0x7f) * 2 ** shift;
+      }
+
+      if (byte < 0x80) {
+        return value;
+      }
+    }
+
+    throw new Error("Invalid varint in session record");
+  };
+
+  while (pos < data.length) {
+    const tag = varint();
+    const field = Math.floor(tag / 8);
+
+    switch (tag % 8) {
+      case WIRE_VARINT:
+        onVarint(field, varint());
+        break;
+
+      case WIRE_64_BIT:
+        pos += 8;
+        break;
+
+      case WIRE_BYTES: {
+        const length = varint();
+        const end = pos + length;
+
+        if (end > data.length) {
+          throw new Error("Truncated session record");
+        }
+
+        if (onBytes(field, data.subarray(pos, end))) {
+          return;
+        }
+
+        pos = end;
+        break;
+      }
+
+      case WIRE_32_BIT:
+        pos += 4;
+        break;
+
+      default:
+        throw new Error(
+          `Unexpected wire type in session record: ${tag % 8}`,
+        );
+    }
+  }
+};
+
+const readSession = (session: Uint8Array) => {
+  const info: SessionInfo = {
+    registrationId: undefined,
+    baseKey: undefined,
+  };
+  let isClosed = false;
+
+  readFields(
+    session,
+    (field, value) => {
+      if (field === SESSION_REGISTRATION_ID) {
+        info.registrationId = value;
+      }
+    },
+    (field, value) => {
+      if (field !== SESSION_INDEX) return false;
+
+      readFields(
+        value,
+        (indexField, flag) => {
+          if (indexField === INDEX_CLOSED) {
+            isClosed = flag !== 0;
+          }
+        },
+        (indexField, bytes) => {
+          if (indexField === INDEX_BASE_KEY) {
+            info.baseKey = Buffer.from(bytes);
+          }
+
+          return false;
+        },
+      );
+
+      return false;
+    },
+  );
+
+  return { info, isClosed };
+};
+
+export const readSessionInfo = (
+  record: Uint8Array,
+): SessionInfo | undefined => {
+  let open: SessionInfo | undefined;
+
+  readFields(
+    record,
+    () => {},
+    (field, entry) => {
+      if (field !== RECORD_ENTRY) return false;
+
+      readFields(
+        entry,
+        () => {},
+        (entryField, value) => {
+          if (entryField !== ENTRY_SESSION) return false;
+
+          const { info, isClosed } = readSession(value);
+          if (!isClosed) open = info;
+          return true;
+        },
+      );
+
+      return open !== undefined;
+    },
+  );
+
+  return open;
+};
+
 type Entries = Map<string, Uint8Array | null>;
 
 const toKeyData = (type: RecordType, changes: Entries): SignalKeyData => {

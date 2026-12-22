@@ -27,7 +27,13 @@ import {
   RetryReason,
   toDecryptError,
 } from "./errors";
-import { hasOpenSession, SignalRecords, type RecordUpdate } from "./records";
+import {
+  hasOpenSession,
+  readSessionInfo,
+  SignalRecords,
+  type RecordUpdate,
+  type SessionInfo,
+} from "./records";
 
 /** `msg` continues a session; `pkmsg` starts one and carries the pre-key it used */
 export type SignalMessageType = "msg" | "pkmsg" | "plaintext";
@@ -134,6 +140,16 @@ export class SignalSessions {
 
   constructor(private readonly sock: Socket) {
     this.records = new SignalRecords(sock.auth.keys, "session");
+  }
+
+  async info(jid: string): Promise<SessionInfo | undefined> {
+    const record = await this.records.get(
+      await resolveAddress(jid, this.sock.lidMapping),
+    );
+
+    return record && hasOpenSession(record)
+      ? readSessionInfo(record)
+      : undefined;
   }
 
   async delete(jids: readonly string[]) {

@@ -20,6 +20,7 @@ const MAC_LENGTH = 10;
 const MAX_DOWNLOAD_BYTES = 110 * 1024 * 1024;
 const MAX_INFLATED_BYTES = 100 * 1024 * 1024;
 const INFLATE_CHUNK_BYTES = 256 * 1024;
+const MEMORY_CHUNK_BYTES = 1024 * 1024;
 
 /** HKDF info per media type, from WAWebCryptoMediaTypeInfo and WAMediaHkdfInfo */
 const MEDIA_KEY_INFO = {
@@ -58,9 +59,8 @@ export interface EncryptedMedia {
   fileEncSha256?: Uint8Array;
 }
 
-/** media to send; for a file on disk use `Bun.file(path)`, for a download its `response.body` */
 export type MediaStream =
-  Blob | ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>;
+  Uint8Array | Blob | ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>;
 
 const inflateAsync = promisify(inflate);
 
@@ -70,11 +70,22 @@ const isSame = (actual: Uint8Array, expected: Uint8Array) =>
 const matchesSha256 = (data: Uint8Array, expected: Uint8Array) =>
   isSame(new CryptoHasher("sha256").update(data).digest(), expected);
 
+const uintOf  = function* (bytes: Uint8Array) {
+  for (let start = 0; start < bytes.length; start += MEMORY_CHUNK_BYTES) {
+    yield bytes.subarray(start, start + MEMORY_CHUNK_BYTES);
+  }
+};
+
+const toChunks  = (media: MediaStream) => {
+  if (media instanceof Uint8Array) return uintOf(media);
+  return media instanceof Blob ? media.stream() : media;
+};
+
 /** all of it in memory, for small files that have to be looked into */
 export const readMedia = async (media: MediaStream, maxBytes: number) => {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of media instanceof Blob ? media.stream() : media) {
+  for await (const chunk of toChunks(media)) {
     size += chunk.length;
     if (size > maxBytes) throw new Error(`Media exceeds ${maxBytes} bytes`);
     chunks.push(chunk);
@@ -337,7 +348,7 @@ export const encryptMediaToFile = async (
   };
 
   await pipeline(
-    media instanceof Blob ? media.stream() : media,
+    toChunks(media),
     encrypt,
     createWriteStream(path, { flags: "wx", mode: 0o600 }),
   );

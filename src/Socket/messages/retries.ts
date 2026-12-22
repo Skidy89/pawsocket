@@ -2,6 +2,7 @@ import type { BinaryNode, PreKeyBundleIn } from "@skidy89/signal-protocol";
 import { LRUCache } from "lru-cache";
 import {
   areJidsSameUser,
+  getBinaryContent,
   getChild,
   isGroupJid,
   isUserJid,
@@ -14,27 +15,37 @@ import { parseKeyBundle, resolveAddress } from "../signal";
 import type { Socket } from "../socket";
 import type { SentMessage } from "./recent";
 
-/** how often a device can get the same message again */
 const MAX_RETRIES = 5;
 const MAX_TRACKED = 5_000;
+const BASE_KEY_CHECK = 2;
 
 interface RetryRequest {
   id: string;
-  /** who sent the receipt: a device, or the group it is in */
   from: string;
-  /** the device that couldn't read the message */
   device: string;
   chat: string;
   count: number;
+  registrationId: number | undefined;
+  isOffline: boolean;
   keys: PreKeyBundleIn | undefined;
 }
+
+const readRegistrationId = (node: BinaryNode) => {
+  const bytes = getBinaryContent(getChild(node, "registration"));
+
+  if (!bytes?.length || bytes.length > 4) {
+    return undefined;
+  }
+
+  return bytes.readUIntBE(0, bytes.length);
+};
 
 export class RetryRequests {
   private readonly locks = new KeyedMutex();
   private readonly attempts = new LRUCache<string, number>({
     max: MAX_TRACKED,
   });
-  private readonly renewedAt = new LRUCache<string, number>({
+  private readonly baseKeys = new LRUCache<string, Buffer>({
     max: MAX_TRACKED,
   });
 
@@ -51,33 +62,97 @@ export class RetryRequests {
   }
 
   private async answer(request: RetryRequest, address: string) {
-    const { id, device, chat, count, keys } = request;
+    const { id, device, chat, count } = request;
     const sent = await this.sock.sending.recent.find(id, chat);
+
     if (!sent || !(await this.mayRead(request, sent))) {
       this.sock.logger?.warn("[RETRY] ignored", id, device);
       return;
     }
+
     const key = `${id} ${address}`;
     const attempt = Math.max(count, (this.attempts.get(key) ?? 0) + 1);
+
     if (attempt > MAX_RETRIES) {
       this.sock.logger?.warn("[RETRY] gave up", id, device);
       return;
     }
+
     this.attempts.set(key, attempt);
 
-    const isMended =
-      attempt === 1 &&
-      sent.sentAt !== undefined &&
-      (this.renewedAt.get(address) ?? 0) > sent.sentAt;
-    if (keys || !isMended) {
-      await this.sock.sessions.renew(device, keys);
-      this.renewedAt.set(address, performance.now());
-    }
     if (isGroupJid(sent.chat)) {
-      await this.sock.sending.keyHolders.shareAgain(device);
+      await this.sock.sending.keyHolders.shareAgain(sent.chat, device);
     }
+
+    try {
+      await this.mendSession(request, key);
+    } catch (error) {
+      const { message } = toError(error);
+      this.sock.logger?.warn("[RETRY] refused", id, device, message);
+      return;
+    }
+
+    const failed = await this.sock.sessions.ensure([device]);
+    const error = failed.get(device);
+
+    if (error) {
+      this.sock.logger?.warn("[RETRY] no session", id, device, error.message);
+      return;
+    }
+
     await this.sock.sending.resend(sent, device, attempt);
     this.sock.logger?.log("[RETRY] sent again", id, device, attempt);
+  }
+
+  private async mendSession(
+    { device, count, keys, registrationId, isOffline }: RetryRequest,
+    key: string,
+  ) {
+    const { sessions } = this.sock;
+    const saved = (await sessions.info(device))?.registrationId;
+    const isOurs = isMe(device, this.sock.auth.creds.me);
+
+    if (
+      isOurs &&
+      saved !== undefined &&
+      registrationId !== undefined &&
+      saved !== registrationId
+    ) {
+      throw new Error(`Retry from our ${device} with another registration id`);
+    }
+
+    let isHandled = false;
+
+    if (keys && registrationId !== undefined) {
+      if (!isOffline || saved === registrationId) {
+        await sessions.renew(device, keys);
+      } else {
+        await sessions.delete([device]);
+      }
+
+      isHandled = true;
+    }
+
+    if (
+      !isHandled &&
+      saved !== undefined &&
+      registrationId !== undefined &&
+      saved !== registrationId
+    ) {
+      await sessions.delete([device]);
+    }
+
+    if (count === BASE_KEY_CHECK) {
+      const baseKey = (await sessions.info(device))?.baseKey;
+      if (baseKey) this.baseKeys.set(key, baseKey);
+    } else if (count > BASE_KEY_CHECK) {
+      const before = this.baseKeys.get(key);
+      const now = (await sessions.info(device))?.baseKey;
+
+      if (before && now?.equals(before)) {
+        await sessions.delete([device]);
+      }
+    }
   }
 
   private async mayRead({ from, device }: RetryRequest, { chat }: SentMessage) {
@@ -102,14 +177,17 @@ export class RetryRequests {
   }
 
   private parse(node: BinaryNode): RetryRequest | undefined {
-    const { from, participant, recipient } = node.attrs;
+    const { from, participant, recipient, offline } = node.attrs;
     const retry = getChild(node, "retry");
     const id = retry?.attrs["id"] ?? node.attrs["id"];
     const device = participant ?? from;
+
     if (!retry || !id || !from || !device || !isUserJid(device)) {
       return undefined;
     }
+
     const isOurs = isMe(from, this.sock.auth.creds.me);
+
     return {
       id,
       from,
@@ -118,6 +196,8 @@ export class RetryRequests {
         ? from
         : jidNormalizedUser(isOurs && recipient ? recipient : from),
       count: Number(retry.attrs["count"]) || 1,
+      registrationId: readRegistrationId(node),
+      isOffline: offline !== undefined,
       keys: this.parseKeys(node),
     };
   }

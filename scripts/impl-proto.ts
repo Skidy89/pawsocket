@@ -111,20 +111,11 @@ const optimizePacked = (code: string) => {
   return out;
 };
 
-/**
- * Makes `decode` fast in a compiled program:
- * - it uses our typed reader, which already returns 64-bit integers as `Long`
- * - packed fields are read into a list of their own, not through the message
- * - `bytes` fields keep the reader's view instead of copying it
- * - ts-proto counts nested messages in a field it adds to the reader, which
- *   hides the reader's shape from the compiler; decoding is synchronous, so a
- *   variable of the module counts just as well
- */
 const optimizeForAot = (code: string) => {
   let out = replaceOrFail(
     code,
     READER_IMPORT,
-    'import { BinaryWriter } from "@bufbuild/protobuf/wire";\nimport { BinaryReader } from "../src/utils/proto-reader";',
+    'import { BinaryReader } from "../src/utils/proto-reader";\nimport { BinaryWriter } from "../src/utils/proto-writer";',
   );
   out = replaceOrFail(out, `${DEPTH_FIELD} ?? 0`, "decodeDepth");
   out = replaceOrFail(out, DEPTH_FIELD, "decodeDepth");

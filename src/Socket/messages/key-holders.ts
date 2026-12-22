@@ -43,15 +43,14 @@ export class SenderKeyHolders {
     if (this.groups.delete(group)) await this.tryWrite([group]);
   }
 
-  async shareAgain(device: string) {
+  async shareAgain(group: string, device: string) {
     await this.load();
-    const changed: string[] = [];
-    for (const [group, holders] of this.groups) {
-      if (!holders.get(device)) continue;
-      holders.set(device, false);
-      changed.push(group);
-    }
-    await this.tryWrite(changed);
+
+    const holders = this.groups.get(group);
+    if (!holders?.get(device)) return;
+
+    holders.set(device, false);
+    await this.tryWrite([group]);
   }
 
   async replaceFor(users: readonly string[]) {

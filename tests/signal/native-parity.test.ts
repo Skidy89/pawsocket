@@ -15,17 +15,22 @@ import {
   expandKey,
   indexMacOf,
 } from "../../src/Socket/app-state/crypto";
-import { hasOpenSession } from "../../src/Socket/signal/records";
+import {
+  hasOpenSession,
+} from "../../src/Socket/signal/records";
 import { readPreKeyIds } from "../../src/Socket/signal/sessions";
 
-// what moved from skid-signal to JS has to give the same answers
 
-const pkmsg = async (preKeyId?: number) => {
+const pkmsg = async (
+  preKeyId?: number,
+  previous: Buffer | null = null,
+  registrationId = 77,
+) => {
   const identity = generateKeyPair();
   const signedPreKey = generateKeyPair();
   const preKey = generateKeyPair();
-  const record = sessionProcessPrekeyBundle(null, generateKeyPair(), {
-    registrationId: 77,
+  const record = sessionProcessPrekeyBundle(previous, generateKeyPair(), {
+    registrationId,
     identityKey: identity.pubKey,
     signedPreKeyId: 9,
     signedPreKey: signedPreKey.pubKey,

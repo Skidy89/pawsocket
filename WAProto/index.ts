@@ -1,5 +1,5 @@
-import { BinaryWriter } from "@bufbuild/protobuf/wire";
 import { BinaryReader } from "../src/utils/proto-reader";
+import { BinaryWriter } from "../src/utils/proto-writer";
 import Long from "long";
 
 let decodeDepth = 0;

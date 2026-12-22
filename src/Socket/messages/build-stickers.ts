@@ -178,7 +178,7 @@ const uploadSound = async (
   conn: MediaConn,
   sound: Sound,
 ): Promise<Message_AudioMessage> => {
-  const file = await conn.upload(new Blob([sound.data]), "audio");
+  const file = await conn.upload(sound.data, "audio");
   return {
     url: file.url,
     mimetype: sound.mimetype,
@@ -209,7 +209,7 @@ export const buildSticker = async (
     {},
   );
   const [file, audioMessage] = await Promise.all([
-    conn.upload(new Blob([sticker.data]), "sticker"),
+    conn.upload(sticker.data, "sticker"),
     sticker.sound && uploadSound(conn, sticker.sound),
   ]);
   const message: Message = {
@@ -305,7 +305,7 @@ export const buildStickerPack = async (
       transform(cover, THUMBNAIL_SIDE)
         .then((image) => image.jpeg())
         .then((jpeg) => ({
-          media: new Blob([jpeg]),
+          media: jpeg,
           width: THUMBNAIL_SIDE,
           height: THUMBNAIL_SIDE,
         })),
