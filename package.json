@@ -1,6 +1,6 @@
 {
   "name": "@skidy89/pawsocket",
-  "version": "0.0.3",
+  "version": "0.0.5",
   "description": "A lightweight and fast WhatsApp Web API client for Bun runtime",
   "keywords": [
     "whatsapp",
