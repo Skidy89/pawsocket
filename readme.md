@@ -144,3 +144,11 @@ sock.on("node", async (binaryNode) => {
   // your logic here
 });
 ```
+
+## License
+
+Licensed under [MIT License](https://github.com/skidy89/pawsocket/blob/master/LICENSE)
+
+## Disclaimer
+
+This project is an independent implementation for engineering and interoperability research. It is not affiliated with or endorsed by WhatsApp

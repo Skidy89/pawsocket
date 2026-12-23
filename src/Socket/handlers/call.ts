@@ -1,5 +1,6 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import { getChildren } from "../../utils";
+import { fromCall } from "../lid";
 import type { Socket } from "../socket";
 
 const ANSWERED_WITH_RECEIPT = new Set([
@@ -9,7 +10,7 @@ const ANSWERED_WITH_RECEIPT = new Set([
   "enc_rekey",
 ]);
 
-export const handleCall = (sock: Socket, node: BinaryNode) => {
+const answer = (sock: Socket, node: BinaryNode) => {
   const { id, from } = node.attrs;
   if (!id || !from) return;
   const [action] = getChildren(node);
@@ -31,4 +32,9 @@ export const handleCall = (sock: Socket, node: BinaryNode) => {
   const attrs: Record<string, string> = { to: from, id, class: "call" };
   if (action) attrs["type"] = action.tag;
   sock.sendNode({ tag: "ack", attrs });
+};
+
+export const handleCall = async (sock: Socket, node: BinaryNode) => {
+  answer(sock, node);
+  await sock.lidMapping.learnExtracted(fromCall(node));
 };

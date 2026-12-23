@@ -15,11 +15,8 @@ import {
   expandKey,
   indexMacOf,
 } from "../../src/Socket/app-state/crypto";
-import {
-  hasOpenSession,
-} from "../../src/Socket/signal/records";
+import { hasOpenSession } from "../../src/Socket/signal/records";
 import { readPreKeyIds } from "../../src/Socket/signal/sessions";
-
 
 const pkmsg = async (
   preKeyId?: number,

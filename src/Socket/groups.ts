@@ -1,6 +1,12 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import { randomBytes } from "node:crypto";
-import { areJidsSameUser, getChild } from "../utils";
+import {
+  areJidsSameUser,
+  getChild,
+  getChildren,
+  isLidJid,
+  jidNormalizedUser,
+} from "../utils";
 import { fromGroupNode, isMe } from "./lid";
 import { parseGroupInfo } from "./notifications/group";
 import type {
@@ -28,6 +34,20 @@ export interface GroupSettings {
   joinApproval?: boolean;
   /** in seconds; 0 turns disappearing messages off */
   ephemeralDuration?: number;
+}
+
+export interface GroupParticipantsUpdate {
+  group: string;
+  action: "add" | "remove" | "promote" | "demote";
+  /** give the phone number of who is known by it, instead of the LID */
+  returnJid?: boolean;
+  participants: string[];
+}
+
+export interface GroupParticipantResult {
+  status: "error" | "success";
+  jid: string;
+  content: BinaryNode[];
 }
 
 export interface GroupSettingsUpdate {
@@ -250,6 +270,58 @@ export class Groups {
     ]);
   }
 
+  async groupParticipantsUpdate({
+    group,
+    action,
+    participants,
+    returnJid,
+  }: GroupParticipantsUpdate): Promise<GroupParticipantResult[]> {
+    const reply = await this.change(group, [
+      {
+        tag: action,
+        attrs: {},
+        content: participants.map((jid) => ({
+          tag: "participant",
+          attrs: { jid },
+        })),
+      },
+    ]).catch((error) => {
+      if (error.code === 403) throw new Error(`Not an admin of ${group}`);
+    })
+    if (!reply) throw new Error(`Failed to ${action} participants of ${group}`);
+    const child = getChild(reply, action);
+    if (!child) throw new Error(`cannot ${action} participants of ${group}`);
+
+    const results: GroupParticipantResult[] = [];
+    for (const participant of getChildren(child, "participant")) {
+      const { jid, error } = participant.attrs;
+      if (!jid) throw new Error("participant missing jid");
+      results.push(
+        error
+          ? // probably will be better to throw an error, so the query refuses and the developer can handle it
+            { status: "error", jid, content: [] }
+          : {
+              status: "success",
+              jid: jidNormalizedUser(jid),
+              content: [participant],
+            },
+      );
+    }
+    if (!returnJid) return results;
+
+    const lids: string[] = [];
+    for (const { status, jid } of results) {
+      if (status === "success" && isLidJid(jid)) lids.push(jid);
+    }
+    const pns = await this.sock.lidMapping.getPns(lids);
+    for (const result of results) {
+      if (result.status === "success") {
+        result.jid = pns.get(result.jid) ?? result.jid;
+      }
+    }
+    return results;
+  }
+
   async groupUpdateDescription(
     group: string,
     description?: string,
@@ -360,12 +432,13 @@ export class Groups {
   }
 
   private async change(group: string, content: BinaryNode[]) {
-    await this.sock.query({
+    const reply = await this.sock.query({
       tag: "iq",
       attrs: { to: group, type: "set", xmlns: "w:g2" },
       content,
     });
     await this.invalidate(group);
+    return reply;
   }
 
   private forget(group: string) {

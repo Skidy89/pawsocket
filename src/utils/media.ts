@@ -70,13 +70,13 @@ const isSame = (actual: Uint8Array, expected: Uint8Array) =>
 const matchesSha256 = (data: Uint8Array, expected: Uint8Array) =>
   isSame(new CryptoHasher("sha256").update(data).digest(), expected);
 
-const uintOf  = function* (bytes: Uint8Array) {
+const uintOf = function* (bytes: Uint8Array) {
   for (let start = 0; start < bytes.length; start += MEMORY_CHUNK_BYTES) {
     yield bytes.subarray(start, start + MEMORY_CHUNK_BYTES);
   }
 };
 
-const toChunks  = (media: MediaStream) => {
+const toChunks = (media: MediaStream) => {
   if (media instanceof Uint8Array) return uintOf(media);
   return media instanceof Blob ? media.stream() : media;
 };

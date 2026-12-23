@@ -89,6 +89,8 @@ export const fromGroupNode = (node: BinaryNode): Extracted[] =>
           ]);
         case "subject":
           return pairsFromAttrs(attrs, [["s_o", "s_o_pn"]]);
+        case "description":
+          return pairsFromAttrs(attrs, [["participant", "participant_pn"]]);
         default:
           return [];
       }
@@ -159,6 +161,19 @@ export const fromMessage = (node: BinaryNode, me: Me): Extracted[] => {
   return direct
     ? one("process-phone-number-mapping", direct)
     : fromPeerRecipient(recipient, attrs);
+};
+
+export const fromCall = (node: BinaryNode): Extracted[] => {
+  const { from, sender_lid: senderLid } = node.attrs;
+  const [action] = getChildren(node);
+  return one(
+    "voip-lid",
+    pairFrom(senderLid, from),
+    pairFrom(from, action?.attrs["caller_pn"]),
+    ...getChildren(getChild(action, "group_info")).flatMap(({ attrs }) =>
+      pairsFromAttrs(attrs, [["jid", "user_pn"]]),
+    ),
+  );
 };
 
 export const fromReceipt = ({ attrs }: BinaryNode): Extracted[] =>

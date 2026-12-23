@@ -109,9 +109,7 @@ const readFields = (
         break;
 
       default:
-        throw new Error(
-          `Unexpected wire type in session record: ${tag % 8}`,
-        );
+        throw new Error(`Unexpected wire type in session record: ${tag % 8}`);
     }
   }
 };
