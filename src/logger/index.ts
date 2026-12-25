@@ -56,7 +56,9 @@ export class Logger {
   }
 
   private write(level: LogLevel, message: string, data: readonly unknown[]) {
-    if (LOG_LEVELS.indexOf(level) < this.threshold) return;
+    if (LOG_LEVELS.indexOf(level) < this.threshold) {
+      return;
+    }
     try {
       this.sink({ level, message, data });
     } catch (error) {

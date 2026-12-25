@@ -80,9 +80,13 @@ const randomString = () => pick(STRINGS)();
 const randomNode = (depth = 0): BinaryNode => {
   const attrs: Record<string, string> = {};
   const count = Math.floor(random() * 7);
-  for (let i = 0; i < count; i++) attrs[randomString() || "k"] = randomString();
+  for (let i = 0; i < count; i++) {
+    attrs[randomString() || "k"] = randomString();
+  }
   const kind = random();
-  if (kind < 0.25 || depth > 3) return { tag: randomString() || "t", attrs };
+  if (kind < 0.25 || depth > 3) {
+    return { tag: randomString() || "t", attrs };
+  }
   if (kind < 0.45) {
     return { tag: randomString() || "t", attrs, content: randomString() };
   }
@@ -134,7 +138,9 @@ describe("NoiseSocket against skid-signal's WireSocket", () => {
       const { native, jsPeer, nativePeer } = pair();
       const frame = native.send(randomNode());
       const expected = outcome(() => nativePeer.receive(frame));
-      if (expected === "refused") refused++;
+      if (expected === "refused") {
+        refused++;
+      }
       expect(outcome(() => jsPeer.receive(frame))).toEqual(expected);
     }
     // JID_PAIRs with an unknown server encode but don't decode, in both
@@ -221,7 +227,6 @@ class TestServer {
   hello(clientHello: Buffer, leafKey = this.static.pubKey) {
     const ephemeral =
       HandshakeMessage.decode(clientHello).clientHello!.ephemeral!;
-    this.clientEphemeral = ephemeral;
     this.mixHash(ephemeral);
     this.mixHash(this.ephemeral.pubKey);
     this.mixKey(Curve.sharedKey(this.ephemeral.privKey, ephemeral));
@@ -269,8 +274,6 @@ class TestServer {
     // the server writes with the client's read key
     return WireSocket.fromKeys(keys.subarray(32), keys.subarray(0, 32));
   }
-
-  private clientEphemeral?: Buffer;
 
   private mixHash(data: Uint8Array) {
     this.hash = sha256(Buffer.concat([this.hash, data]));

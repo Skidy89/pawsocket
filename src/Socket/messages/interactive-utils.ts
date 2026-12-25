@@ -109,17 +109,22 @@ const SUPPORTED = new Set([
 export function validateNativeFlowButtons(
   buttons: { name?: string }[],
 ): string | null {
-  if (!buttons.length || !Array.isArray(buttons)) return "no buttons";
+  if (!buttons.length || !Array.isArray(buttons)) {
+    return "no buttons";
+  }
   const firstIsQuick = buttons[0]?.name === "quick_reply";
   const max = firstIsQuick ? 10 : 3;
-  if (buttons.length > max)
+  if (buttons.length > max) {
     return `you can only have ${max} buttons for ${firstIsQuick ? "quick_reply" : "CTAs"}`;
+  }
 
   for (const b of buttons.slice(1)) {
-    if (!b.name || !SUPPORTED.has(b.name))
+    if (!b.name || !SUPPORTED.has(b.name)) {
       return `button not supported: ${b.name}`;
-    if ((b.name === "quick_reply") !== firstIsQuick)
+    }
+    if ((b.name === "quick_reply") !== firstIsQuick) {
       return "don't mix quick_reply with CTAs";
+    }
   }
   return null;
 }

@@ -48,7 +48,9 @@ const canNack = (node: BinaryNode) => {
   const isHidden = getChildren(node, "enc").some(
     (enc) => enc.attrs["decrypt-fail"] === "hide",
   );
-  if (!isHidden) return NACKABLE_TYPES.has(type);
+  if (!isHidden) {
+    return NACKABLE_TYPES.has(type);
+  }
   return (
     type === "reaction" ||
     (type === "poll" && getChild(node, "meta")?.attrs["polltype"] === "vote")
@@ -70,8 +72,11 @@ const toRuns = (messages: readonly ReceivedMessage[]) => {
   for (const message of messages) {
     const key = batchKey(message);
     const run = runs.at(-1);
-    if (run && key !== undefined && key === lastKey) run.push(message);
-    else runs.push([message]);
+    if (run && key !== undefined && key === lastKey) {
+      run.push(message);
+    } else {
+      runs.push([message]);
+    }
     lastKey = key;
   }
   return runs;
@@ -107,12 +112,14 @@ export class Messages {
   }
 
   register() {
-    this.sock.onNode({ tag: ["message", "status"] }, (node) => {
+    this.sock.onNode({ tag: ["message", "status"] }, async (node) => {
       const isReadable =
         isPrivateMessage(node) ||
         isGroupMessage(node) ||
         isBroadcastMessage(node);
-      if (isReadable) return this.receive(node);
+      if (isReadable) {
+        return this.receive(node);
+      }
       this.sock.sendAck(node);
       return undefined;
     });
@@ -124,7 +131,9 @@ export class Messages {
    */
   private async receive(node: BinaryNode) {
     const { id, from, participant } = node.attrs;
-    if (!id || !from) return;
+    if (!id || !from) {
+      return;
+    }
     if (
       !this.sock.auth.creds.me ||
       getChild(node, "unavailable") ||
@@ -144,7 +153,7 @@ export class Messages {
       return;
     }
     this.waiting.set(sender, [message]);
-    await this.locks.run(sender, () => this.handleWaiting(sender));
+    await this.locks.run(sender, async () => this.handleWaiting(sender));
   }
 
   /**
@@ -156,16 +165,19 @@ export class Messages {
     this.waiting.delete(sender);
     for (const run of toRuns(burst)) {
       // in order: a message can carry the key the next one needs
-      // eslint-disable-next-line no-await-in-loop
       await this.handleRun(run);
     }
   }
 
   private async handleRun(run: readonly ReceivedMessage[]) {
     const [first, ...others] = run;
-    if (!first) return;
+    if (!first) {
+      return;
+    }
     if (!others.length) {
-      await this.settle(first, () => this.handle(first.node, first.source));
+      await this.settle(first, async () =>
+        this.handle(first.node, first.source),
+      );
       return;
     }
     const { me } = this.sock.auth.creds;
@@ -180,7 +192,6 @@ export class Messages {
         if (!result || result instanceof Error) {
           throw result ?? new Error("Message without a result");
         }
-        // eslint-disable-next-line no-await-in-loop
         prepared.push(await this.prepare(node, source, result));
       } catch (error) {
         this.sock.reportError(error);
@@ -193,8 +204,9 @@ export class Messages {
       ),
     );
     for (const { node, result, incoming } of prepared) {
-      if (incoming) this.handOut(incoming);
-      // eslint-disable-next-line no-await-in-loop
+      if (incoming) {
+        this.handOut(incoming);
+      }
       await this.answer(node, result);
     }
   }
@@ -245,7 +257,9 @@ export class Messages {
     source: MessageSource,
     result: DecryptResult,
   ): Promise<Prepared> {
-    if (result.status === "deferred") await this.defer(node, result.targetId);
+    if (result.status === "deferred") {
+      await this.defer(node, result.targetId);
+    }
     if (result.status !== "decrypted") {
       return { node, result, incoming: undefined };
     }
@@ -290,7 +304,9 @@ export class Messages {
       );
       return;
     }
-    if (!content) return;
+    if (!content) {
+      return;
+    }
     try {
       this.sock.emit("group-root-key", {
         id: key.id,
@@ -310,7 +326,9 @@ export class Messages {
     const mapping =
       normalizeMessageContent(message)?.protocolMessage
         ?.lidMigrationMappingSyncMessage;
-    if (!mapping || !key.fromMe) return;
+    if (!mapping || !key.fromMe) {
+      return;
+    }
     try {
       await learnMigration(this.sock.lidMapping, mapping);
     } catch (error) {
@@ -321,17 +339,21 @@ export class Messages {
   private async defer(node: BinaryNode, targetId: string) {
     this.orphans.add(targetId, node);
     const secrets = await this.archive.botSecrets(targetId);
-    if (secrets.length) this.replay(targetId);
+    if (secrets.length) {
+      this.replay(targetId);
+    }
   }
 
   private replay(targetId: string) {
     for (const node of this.orphans.take(targetId)) {
       const { id, from, participant } = node.attrs;
-      if (!id || !from) continue;
+      if (!id || !from) {
+        continue;
+      }
       const source = { id, from, sender: participant ?? from };
       this.locks
-        .run(source.sender, () => this.handle(node, source))
-        .catch((error) => this.sock.reportError(error));
+        .run(source.sender, async () => this.handle(node, source))
+        .catch((error: unknown) => this.sock.reportError(error));
     }
   }
 
@@ -393,7 +415,9 @@ export class Messages {
       if (decrypted.messageContextInfo) {
         message.messageContextInfo = decrypted.messageContextInfo;
       }
-      if (isUserJid(from) && sent.destinationJid) chat = sent.destinationJid;
+      if (isUserJid(from) && sent.destinationJid) {
+        chat = sent.destinationJid;
+      }
     }
 
     const isUserChat = isUserJid(chat);

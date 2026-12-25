@@ -95,7 +95,9 @@ const groupByRecord = async <M extends Ciphertext>(
   for (const [index, message] of messages.entries()) {
     const address = addresses.get(message.context);
     if (!address || address instanceof Error) {
-      if (address) results.set(index, { error: address });
+      if (address) {
+        results.set(index, { error: address });
+      }
       continue;
     }
     const batch = batches.get(address.current) ?? { address, messages: [] };
@@ -122,7 +124,7 @@ export const decryptBatch = async <M extends Ciphertext>(
   await Promise.all(
     batches.map(async ({ address, messages: own }) => {
       try {
-        const decrypted = await records.update(address, (record) =>
+        const decrypted = await records.update(address, async (record) =>
           decryptWithRecord(
             native,
             record,
@@ -131,7 +133,9 @@ export const decryptBatch = async <M extends Ciphertext>(
         );
         for (const [position, result] of decrypted.entries()) {
           const item = own.at(position);
-          if (item) results.set(item.index, result);
+          if (item) {
+            results.set(item.index, result);
+          }
         }
       } catch (error) {
         for (const { index } of own) {

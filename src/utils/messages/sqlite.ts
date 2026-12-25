@@ -47,7 +47,9 @@ const openMessageStore = (db: Database): MessageStore => {
   const writeAll = db.transaction((messages: readonly WAMessage[]) => {
     for (const message of messages) {
       const row = toRow(message);
-      if (!row) continue;
+      if (!row) {
+        continue;
+      }
       const { chat, id, fromMe, participant, timestamp, value } = row;
       write.run(chat, id, fromMe ? 1 : 0, participant, timestamp, value);
     }
@@ -55,7 +57,9 @@ const openMessageStore = (db: Database): MessageStore => {
 
   let closed = false;
   const ensureOpen = () => {
-    if (closed) throw new Error("SQLite message store is closed");
+    if (closed) {
+      throw new Error("SQLite message store is closed");
+    }
   };
 
   return {
@@ -75,7 +79,9 @@ const openMessageStore = (db: Database): MessageStore => {
         .map(({ value }) => fromValue(value));
     },
     async close() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       db.close();
     },

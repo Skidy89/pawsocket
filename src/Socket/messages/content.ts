@@ -29,7 +29,9 @@ export const normalizeMessageContent = (message: Message | undefined) => {
   let content = message;
   for (let i = 0; content && i < MAX_WRAPPERS; i++) {
     const inner = unwrap(content);
-    if (!inner) break;
+    if (!inner) {
+      break;
+    }
     content = inner;
   }
   return content;
@@ -42,9 +44,13 @@ export const assertMediaContent = (message: proto.Message | undefined) => {
     return { media: content.documentMessage, type: "document" } as const;
   }
   const image = content?.instantImageMessage ?? content?.imageMessage;
-  if (image) return { media: image, type: "image" } as const;
+  if (image) {
+    return { media: image, type: "image" } as const;
+  }
   const video = content?.instantVideoMessage ?? content?.videoMessage;
-  if (video) return { media: video, type: "video" } as const;
+  if (video) {
+    return { media: video, type: "video" } as const;
+  }
   if (content?.ptvMessage) {
     return { media: content.ptvMessage, type: "ptv" } as const;
   }

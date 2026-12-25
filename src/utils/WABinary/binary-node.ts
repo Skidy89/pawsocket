@@ -17,7 +17,9 @@ export function getChildren(
   node: BinaryNode | undefined,
   tag?: string,
 ): BinaryNode[] {
-  if (!node || !Array.isArray(node.content)) return [];
+  if (!node || !Array.isArray(node.content)) {
+    return [];
+  }
   return tag ? node.content.filter((child) => child.tag === tag) : node.content;
 }
 
@@ -27,29 +29,45 @@ export function getChild(
   tag: string,
 ): BinaryNode | undefined {
   const content = node?.content;
-  if (!Array.isArray(content)) return undefined;
-  for (const child of content) if (child.tag === tag) return child;
+  if (!Array.isArray(content)) {
+    return undefined;
+  }
+  for (const child of content) {
+    if (child.tag === tag) {
+      return child;
+    }
+  }
   return undefined;
 }
 
 export const getContentString = (node: BinaryNode | undefined) => {
   const content = node?.content;
-  if (typeof content === "string") return content;
-  if (content instanceof Uint8Array) return asBuffer(content).toString("utf-8");
+  if (typeof content === "string") {
+    return content;
+  }
+  if (content instanceof Uint8Array) {
+    return asBuffer(content).toString("utf-8");
+  }
   return undefined;
 };
 
 /** the empty `type="result"` reply that acknowledges an iq, echoing its id */
 export const iqResult = (node: BinaryNode): BinaryNode => {
   const id = node.attrs["id"];
-  if (!id) throw new Error(`missing id on ${node.tag}`);
+  if (!id) {
+    throw new Error(`missing id on ${node.tag}`);
+  }
   return { tag: "iq", attrs: { to: S_WHATSAPP_NET, type: "result", id } };
 };
 
 export const getBinaryContent = (node: BinaryNode | undefined) => {
   const content = node?.content;
-  if (content instanceof Uint8Array) return asBuffer(content);
-  if (typeof content === "string") return Buffer.from(content, "utf-8");
+  if (content instanceof Uint8Array) {
+    return asBuffer(content);
+  }
+  if (typeof content === "string") {
+    return Buffer.from(content, "utf-8");
+  }
   return undefined;
 };
 

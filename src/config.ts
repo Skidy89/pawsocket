@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Message_HistorySyncType } from "../WAProto";
 import { LOG_LEVELS, type LogLevel, type LogSink } from "./logger";
-import { makeSqliteAuthState, type AuthState } from "./utils/auth";
+import type { AuthState } from "./utils/auth";
 import type { MessageStore } from "./utils/messages";
 import { WALatestVersion } from "./WAVersion";
 
@@ -220,7 +220,9 @@ const sessionId = (id: string | undefined) => {
 
 /** an id can't have a dot, so no two ids or files end up with the same name */
 const pathFor = (file: string, id: string | undefined) => {
-  if (id === undefined || file === ":memory:") return file;
+  if (id === undefined || file === ":memory:") {
+    return file;
+  }
   const { dir, name, ext } = path.parse(file);
   return path.join(dir, `${name}.${id}${ext}`);
 };
@@ -233,7 +235,9 @@ const callback = <T>(name: string, value: T): T => {
 };
 
 const proxyUrl = (proxy: string | undefined) => {
-  if (!proxy) return undefined;
+  if (!proxy) {
+    return undefined;
+  }
   const protocol = URL.parse(proxy)?.protocol;
   if (protocol !== "http:" && protocol !== "https:") {
     throw new Error("Invalid proxy. Use an http:// or https:// URL");
@@ -278,7 +282,9 @@ export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
   const waWebSocketUrls = [
     config.waWebSocketUrl ?? DEFAULT_CONFIG.waWebSocketUrls,
   ].flat();
-  if (!waWebSocketUrls.length) throw new Error("No WebSocket URL given");
+  if (!waWebSocketUrls.length) {
+    throw new Error("No WebSocket URL given");
+  }
   for (const url of waWebSocketUrls) {
     if (new URL(url).protocol !== "wss:") {
       throw new Error("Invalid WebSocket URL protocol. Expected 'wss:'");
@@ -309,9 +315,9 @@ export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
       config.keyCacheSize ?? DEFAULT_CONFIG.keyCacheSize,
       1,
     ),
-    browser: config.browser ?? (DEFAULT_CONFIG.browser as Browser),
+    browser: config.browser ?? DEFAULT_CONFIG.browser,
     browserDisplay: config.browserDisplay,
-    version: config.version ?? (DEFAULT_CONFIG.version as WAVersion),
+    version: config.version ?? DEFAULT_CONFIG.version,
     waWebSocketUrls,
     connectTimeoutMs: timerMs(
       "connectTimeoutMs",

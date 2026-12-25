@@ -38,11 +38,15 @@ interface Route {
 export const matchesNode = (node: BinaryNode, filter: NodeFilter): boolean => {
   if (filter.tag !== undefined) {
     const tags = typeof filter.tag === "string" ? [filter.tag] : filter.tag;
-    if (!tags.includes(node.tag)) return false;
+    if (!tags.includes(node.tag)) {
+      return false;
+    }
   }
   if (filter.attrs) {
     for (const [key, value] of Object.entries(filter.attrs)) {
-      if (node.attrs[key] !== value) return false;
+      if (node.attrs[key] !== value) {
+        return false;
+      }
     }
   }
   if (filter.child !== undefined && !getChild(node, filter.child)) {
@@ -60,10 +64,14 @@ const tagsOf = (matcher: NodeMatcher) => {
 };
 
 const toPredicate = (matcher: NodeMatcher) => {
-  if (typeof matcher === "function") return matcher;
+  if (typeof matcher === "function") {
+    return matcher;
+  }
   const { attrs, child } = matcher;
   // the tag was checked already
-  if (!attrs && child === undefined) return undefined;
+  if (!attrs && child === undefined) {
+    return undefined;
+  }
   return (node: BinaryNode) => matchesNode(node, { attrs, child });
 };
 
@@ -98,7 +106,7 @@ export class NodeRouter {
   }
 
   /** resolves with the first node that matches, or rejects after `timeoutMs` */
-  waitFor(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode> {
+  async waitFor(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode> {
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const off = this.once(matcher, (node) => {
@@ -118,7 +126,9 @@ export class NodeRouter {
   dispatch(node: BinaryNode): number {
     let matched = 0;
     for (const route of this.routes) {
-      if (route.tags && !route.tags.has(node.tag)) continue;
+      if (route.tags && !route.tags.has(node.tag)) {
+        continue;
+      }
       let isMatch: boolean;
       try {
         isMatch = route.matches?.(node) ?? true;
@@ -126,10 +136,14 @@ export class NodeRouter {
         this.onError(toError(error));
         continue;
       }
-      if (!isMatch) continue;
+      if (!isMatch) {
+        continue;
+      }
 
       matched++;
-      if (route.once) this.remove(route);
+      if (route.once) {
+        this.remove(route);
+      }
       try {
         const result = route.handler(node);
         if (result instanceof Promise) {

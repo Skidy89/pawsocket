@@ -71,7 +71,9 @@ const OUTPUT = path.resolve(
 );
 
 const main = ([waDiff, output = OUTPUT]: string[]) => {
-  if (!waDiff) throw new Error("Usage: bun run stanzas:gen <path to wa-diff>");
+  if (!waDiff) {
+    throw new Error("Usage: bun run stanzas:gen <path to wa-diff>");
+  }
   const files = path.join(waDiff, "files");
   const bundles = path.join(waDiff, "bundles.json");
   if (!existsSync(files) || !existsSync(bundles)) {

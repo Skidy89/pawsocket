@@ -37,6 +37,7 @@ import { LidLookup, LidMapping, type LidPnUpdate } from "./lid";
 import { Pairing, PairingCode } from "./login";
 import {
   MediaConn,
+  MeSocket,
   Messages,
   OfflineCatchUp,
   RetryRequests,
@@ -58,6 +59,7 @@ import {
 } from "./nodes";
 import { Notifications, type IncomingNotification } from "./notifications";
 import { Presence, type PresenceUpdate } from "./presence";
+import { ServerProps } from "./props";
 import { messageAckKey, PendingQueries } from "./queries";
 import { PreKeys, SenderKeys, SignalSessions } from "./signal";
 import { TCToken } from "./tctokens/tctoken";
@@ -96,6 +98,13 @@ const BETTER_MAX_DELAY_MS = 60_000;
 const CLEAN_RETRY_MS = 250;
 const CLEAN_REASON = "Clean restart";
 
+const toChunk = (data: unknown) => {
+  if (!(data instanceof ArrayBuffer)) {
+    throw new TypeError("Expected a binary frame");
+  }
+  return new Uint8Array(data);
+};
+
 interface Opening {
   promise: Promise<void>;
   resolve: () => void;
@@ -130,19 +139,21 @@ export class Socket extends EventEmitter<SocketEvents> {
   readonly notifications: Notifications;
   readonly lidMapping: LidMapping;
   readonly lidLookup: LidLookup;
+  readonly props: ServerProps;
   readonly tcTokens: TCToken;
   readonly usync: USync;
   readonly devices: DeviceLists;
   readonly groups: Groups;
   readonly appState: AppState;
   readonly presence: Presence;
+  readonly me: MeSocket;
   private readonly offline: OfflineCatchUp;
 
   private ws: WebSocket | null = null;
   private noise: NoiseHandshake | null = null;
   private wire: NoiseSocket | null = null;
   private frames = new FrameReader();
-  private _state: State = "idle";
+  private connectionState: State = "idle";
   private readonly keepAlive: KeepAlive;
   private readonly backoff: Backoff;
   /** with `BetterReconnect`, what `connect()` gave, through all its attempts */
@@ -156,7 +167,7 @@ export class Socket extends EventEmitter<SocketEvents> {
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private stableTimer: ReturnType<typeof setTimeout> | undefined;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
-  private _serverTimeOffsetMs = 0;
+  private clockOffsetMs = 0;
   private readonly pendingQueries = new PendingQueries();
 
   constructor(config: SocketConfig = {}) {
@@ -171,6 +182,7 @@ export class Socket extends EventEmitter<SocketEvents> {
 
     this.lidMapping = this.createLidMapping();
     this.lidLookup = new LidLookup(this);
+    this.props = new ServerProps(this);
     this.tcTokens = new TCToken(this);
     this.usync = new USync(this);
     this.devices = new DeviceLists(this);
@@ -187,6 +199,7 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.notifications = new Notifications(this);
     this.appState = new AppState(this);
     this.presence = new Presence(this);
+    this.me = new MeSocket(this);
     this.offline = new OfflineCatchUp(this);
 
     this.keepAlive = new KeepAlive({
@@ -217,35 +230,43 @@ export class Socket extends EventEmitter<SocketEvents> {
     return this.nodes.on(matcher, handler, options);
   }
 
-  waitForNode(matcher: NodeMatcher, timeoutMs?: number): Promise<BinaryNode> {
+  async waitForNode(
+    matcher: NodeMatcher,
+    timeoutMs?: number,
+  ): Promise<BinaryNode> {
     return this.nodes.waitFor(matcher, timeoutMs);
   }
 
   get state() {
-    return this._state;
+    return this.connectionState;
   }
 
   get serverTimeOffsetMs() {
-    return this._serverTimeOffsetMs;
+    return this.clockOffsetMs;
   }
 
   /**
    * Resolves once connected. With `BetterReconnect` it keeps trying, and only
    * rejects if that is stopped, as by `close()` or `end()`.
    */
-  connect(): Promise<void> {
-    if (this._state !== "idle" && this._state !== "closed") {
-      return Promise.reject(new Error(`Cannot connect while "${this._state}"`));
+  async connect(): Promise<void> {
+    if (this.connectionState !== "idle" && this.connectionState !== "closed") {
+      throw new Error(`Cannot connect while "${this.connectionState}"`);
     }
-    if (!this.config.features.has("BetterReconnect")) return this.openOnce();
+    if (!this.config.features.has("BetterReconnect")) {
+      return this.openOnce();
+    }
 
     this.shouldReconnect = true;
     const opening = (this.opening ??= Promise.withResolvers<void>());
     this.openOnce()
       .then(() => this.settleOpening())
       .catch((error: unknown) => {
-        const isOver = this._state === "idle" || this._state === "closed";
-        if (isOver && !this.reconnectTimer) this.settleOpening(toError(error));
+        const isOver =
+          this.connectionState === "idle" || this.connectionState === "closed";
+        if (isOver && !this.reconnectTimer) {
+          this.settleOpening(toError(error));
+        }
       });
     return opening.promise;
   }
@@ -253,11 +274,14 @@ export class Socket extends EventEmitter<SocketEvents> {
   private settleOpening(error?: Error) {
     const { opening } = this;
     this.opening = undefined;
-    if (error) opening?.reject(error);
-    else opening?.resolve();
+    if (error) {
+      opening?.reject(error);
+    } else {
+      opening?.resolve();
+    }
   }
 
-  private openOnce(): Promise<void> {
+  private async openOnce(): Promise<void> {
     this.clearReconnect();
     this.logger = this.createLogger();
     this.frames = new FrameReader();
@@ -268,7 +292,7 @@ export class Socket extends EventEmitter<SocketEvents> {
     try {
       clientHello = this.buildClientHello(routingInfo);
     } catch (error) {
-      return Promise.reject(toError(error));
+      throw toError(error);
     }
     this.setState("connecting");
 
@@ -290,7 +314,9 @@ export class Socket extends EventEmitter<SocketEvents> {
         this.off("close", onClose);
       };
       const fail = (error: Error) => {
-        if (settled) return;
+        if (settled) {
+          return;
+        }
         settle();
         reject(error);
       };
@@ -315,21 +341,28 @@ export class Socket extends EventEmitter<SocketEvents> {
         onOpen: (ws) => {
           this.abortOpening = null;
           this.ws = ws;
-          ws.onmessage = (event) => {
+          ws.addEventListener("message", (event) => {
             // what comes while closing to clean up isn't answered, so it comes again
-            if (this.ws !== ws || this.cleaning?.isClosing) return;
+            if (this.ws !== ws || this.cleaning?.isClosing) {
+              return;
+            }
             try {
-              this.onData(new Uint8Array(event.data as ArrayBuffer));
+              this.onData(toChunk(event.data));
             } catch (error) {
-              if (!settled) fail(toError(error));
-              else this.reportError(error);
+              if (!settled) {
+                fail(toError(error));
+              } else {
+                this.reportError(error);
+              }
               this.drop();
             }
-          };
-          ws.onclose = (event) => {
-            if (this.ws !== ws) return;
+          });
+          ws.addEventListener("close", (event) => {
+            if (this.ws !== ws) {
+              return;
+            }
             this.onClosed(Number(event.code), String(event.reason));
-          };
+          });
           this.logger?.log(
             "[CONNECT] using port",
             new URL(ws.url).port || 443,
@@ -353,14 +386,16 @@ export class Socket extends EventEmitter<SocketEvents> {
 
   /** sends a stanza */
   sendNode(node: BinaryNode) {
-    if (!this.wire || !this.ws) throw new Error("Socket is not open");
+    if (!this.wire || !this.ws) {
+      throw new Error("Socket is not open");
+    }
 
     this.ws.send(this.wire.send(node));
     this.logger?.debugLog("[SEND]", node);
   }
 
   /** sends an iq and resolves with the server's `result`, or rejects with a {@link QueryError} */
-  query(
+  async query(
     node: BinaryNode,
     timeoutMs = this.config.queryTimeoutMs,
   ): Promise<BinaryNode> {
@@ -379,40 +414,45 @@ export class Socket extends EventEmitter<SocketEvents> {
   async findJid(
     jid: string,
   ): Promise<{ jid?: string; lid?: string } | undefined> {
-    jid = jidNormalizedUser(jid);
-    if (isLidJid(jid)) {
-      return { jid: await this.lidMapping.getPn(jid), lid: jid };
+    const user = jidNormalizedUser(jid);
+    if (isLidJid(user)) {
+      return { jid: await this.lidMapping.getPn(user), lid: user };
     }
-    if (isPnJid(jid)) {
-      return { jid, lid: await this.lidMapping.getLid(jid) };
+    if (isPnJid(user)) {
+      return { jid: user, lid: await this.lidMapping.getLid(user) };
     }
     return undefined;
   }
 
   /** sends an edit message */
-  editMessage(jid: string, key: WAMessage["key"], edit: proto.Message) {
-    return this.whileOpen(() => this.sending.buildEdit(jid, key, edit));
+  async editMessage(jid: string, key: WAMessage["key"], edit: proto.Message) {
+    return this.whileOpen(async () => this.sending.buildEdit(jid, key, edit));
   }
 
-  deleteMessage(jid: string, key: MessageRef | undefined): Promise<WAMessage> {
-    return this.whileOpen(() => this.sending.buildDelete(jid, key));
+  async deleteMessage(
+    jid: string,
+    key: MessageRef | undefined,
+  ): Promise<WAMessage> {
+    return this.whileOpen(async () => this.sending.buildDelete(jid, key));
   }
 
-  readMessages(keys: readonly MessageRef[]): Promise<void> {
-    return this.whileOpen(() => this.messages.receipts.sendRead(keys));
+  async readMessages(keys: readonly MessageRef[]): Promise<void> {
+    return this.whileOpen(async () => this.messages.receipts.sendRead(keys));
   }
 
   /** the media of a message as a stream, so its size doesn't matter for memory */
-  downloadMedia(message: WAMessage, signal?: AbortSignal) {
+  async downloadMedia(message: WAMessage, signal?: AbortSignal) {
     return this.mediaConn.download(message, signal);
   }
 
-  sendMessage(
+  async sendMessage(
     jid: string,
     content: AnyMessageContent,
     opts?: SendMessageOpts,
   ): Promise<WAMessage> {
-    return this.whileOpen(() => this.sending.sendContent(jid, content, opts));
+    return this.whileOpen(async () =>
+      this.sending.sendContent(jid, content, opts),
+    );
   }
 
   /**
@@ -421,32 +461,38 @@ export class Socket extends EventEmitter<SocketEvents> {
    * `contextInfo` are applied; change what you need and send it with
    * {@link relayMessage}, or put it in an interactive header
    */
-  prepareMessageMedia(content: AnyMediaContent): Promise<proto.Message> {
-    return this.whileOpen(() => this.sending.prepareMessageMedia(content));
+  async prepareMessageMedia(content: AnyMediaContent): Promise<proto.Message> {
+    return this.whileOpen(async () =>
+      this.sending.prepareMessageMedia(content),
+    );
   }
 
   /** encrypts and sends a message; resolves once the server has taken it */
-  relayMessage(
+  async relayMessage(
     jid: string,
     message: proto.Message,
     opts?: MessageOpts,
   ): Promise<WAMessage> {
-    return this.whileOpen(() => this.sending.send(jid, message, opts));
+    return this.whileOpen(async () => this.sending.send(jid, message, opts));
   }
 
   /** sends a `<message>` and resolves with the server's ack, or rejects with a {@link MessageRefusedError} */
-  sendMessageNode(
+  async sendMessageNode(
     node: BinaryNode,
     timeoutMs = this.config.queryTimeoutMs,
   ): Promise<BinaryNode> {
     const { id } = node.attrs;
-    if (!id) return Promise.reject(new Error("Message without an id"));
+    if (!id) {
+      throw new Error("Message without an id");
+    }
     return this.sendExpecting(messageAckKey(id), node, timeoutMs);
   }
 
   /** keeps `CleanSocket` from cutting `task` off, or waits until it is done */
   async whileOpen<T>(task: () => Promise<T>): Promise<T> {
-    if (this.cleaning) await this.cleaning.done;
+    if (this.cleaning) {
+      await this.cleaning.done;
+    }
     this.sendsRunning++;
     try {
       return await task();
@@ -455,7 +501,11 @@ export class Socket extends EventEmitter<SocketEvents> {
     }
   }
 
-  private sendExpecting(key: string, node: BinaryNode, timeoutMs: number) {
+  private async sendExpecting(
+    key: string,
+    node: BinaryNode,
+    timeoutMs: number,
+  ) {
     const reply = this.pendingQueries.add(key, timeoutMs);
     try {
       this.sendNode(node);
@@ -469,11 +519,19 @@ export class Socket extends EventEmitter<SocketEvents> {
   /** tells the server we got a stanza; with `errorCode`, that we refuse it */
   sendAck(node: BinaryNode, errorCode?: number) {
     const { id, from, participant, recipient, type } = node.attrs;
-    if (!id || !from) return;
+    if (!id || !from) {
+      return;
+    }
     const attrs: Record<string, string> = { id, to: from, class: node.tag };
-    if (errorCode) attrs["error"] = String(errorCode);
-    if (participant) attrs["participant"] = participant;
-    if (recipient) attrs["recipient"] = recipient;
+    if (errorCode) {
+      attrs["error"] = String(errorCode);
+    }
+    if (participant) {
+      attrs["participant"] = participant;
+    }
+    if (recipient) {
+      attrs["recipient"] = recipient;
+    }
     const unavailable =
       node.tag === "message" && !!getChild(node, "unavailable");
     if (type && (node.tag !== "message" || unavailable || errorCode)) {
@@ -493,7 +551,7 @@ export class Socket extends EventEmitter<SocketEvents> {
    * asks the server for a pairing code for `jid`.
    * jid can be lid or pn *ONLY* if its learned lid {@link Socket.findJid}
    */
-  requestPairingCode(jid: string, pairCode?: string): Promise<string> {
+  async requestPairingCode(jid: string, pairCode?: string): Promise<string> {
     return this.pairingCode.request(jid, pairCode);
   }
 
@@ -510,13 +568,17 @@ export class Socket extends EventEmitter<SocketEvents> {
 
   updateServerTime({ attrs }: BinaryNode) {
     const serverTime = Number(attrs["t"]);
-    if (!Number.isFinite(serverTime) || serverTime <= 0) return;
-    this._serverTimeOffsetMs = serverTime * 1000 - Date.now();
-    this.logger?.log("[SERVER TIME] offset", this._serverTimeOffsetMs, "ms");
+    if (!Number.isFinite(serverTime) || serverTime <= 0) {
+      return;
+    }
+    this.clockOffsetMs = serverTime * 1000 - Date.now();
+    this.logger?.log("[SERVER TIME] offset", this.clockOffsetMs, "ms");
   }
 
   sendUnifiedSession() {
-    if (!this.ws || !this.wire) return;
+    if (!this.ws || !this.wire) {
+      return;
+    }
     this.sendNode({
       tag: "ib",
       attrs: {},
@@ -525,7 +587,7 @@ export class Socket extends EventEmitter<SocketEvents> {
           tag: "unified_session",
           attrs: {
             id: this.messageTagGenerator.generateUnifiedSessionId(
-              this._serverTimeOffsetMs,
+              this.clockOffsetMs,
             ),
           },
         },
@@ -535,10 +597,13 @@ export class Socket extends EventEmitter<SocketEvents> {
 
   reportError(error: unknown) {
     const err = toError(error);
-    if (this.listenerCount("error") > 0) this.emit("error", err);
-    else if (this.config.logger && this.logger) {
+    if (this.listenerCount("error") > 0) {
+      this.emit("error", err);
+    } else if (this.config.logger && this.logger) {
       this.logger.error("[ERROR] unhandled", err);
-    } else logUnhandledError(err);
+    } else {
+      logUnhandledError(err);
+    }
   }
 
   /** closes the connection and leaves it closed */
@@ -550,7 +615,9 @@ export class Socket extends EventEmitter<SocketEvents> {
   async trustCaches() {
     const { wire } = this;
     await this.notifications.idle();
-    if (this.wire !== wire) return;
+    if (this.wire !== wire) {
+      return;
+    }
     this.devices.confirm();
     this.groups.confirm();
   }
@@ -569,14 +636,19 @@ export class Socket extends EventEmitter<SocketEvents> {
 
   /** nobody paired in time, or it failed; with `BetterReconnect` there are new QRs */
   abandonPairing(code: number, reason: string) {
-    if (this.config.features.has("BetterReconnect")) this.drop(code, reason);
-    else this.close(code, reason);
+    if (this.config.features.has("BetterReconnect")) {
+      this.drop(code, reason);
+    } else {
+      this.close(code, reason);
+    }
   }
 
   /** called once logged in */
   onReady() {
     this.finishCleaning();
-    if (!this.config.features.has("CleanSocket")) return;
+    if (!this.config.features.has("CleanSocket")) {
+      return;
+    }
     clearTimeout(this.cleanTimer);
     this.cleanTimer = setTimeout(
       () => this.cleanWhenIdle(),
@@ -618,10 +690,10 @@ export class Socket extends EventEmitter<SocketEvents> {
 
   async end() {
     this.stopReconnecting();
-    if (this._state !== "idle" && this._state !== "closed") {
-      const closed = new Promise<void>((resolve) =>
-        this.once("close", () => resolve()),
-      );
+    if (this.connectionState !== "idle" && this.connectionState !== "closed") {
+      const closed = new Promise<void>((resolve) => {
+        this.once("close", () => resolve());
+      });
       this.close();
       await closed;
     }
@@ -638,17 +710,25 @@ export class Socket extends EventEmitter<SocketEvents> {
       return;
     }
     const { ws } = this;
-    if (!ws) return;
-    if (ws.readyState <= WebSocket.OPEN) ws.close(code, reason);
+    if (!ws) {
+      return;
+    }
+    if (ws.readyState <= WebSocket.OPEN) {
+      ws.close(code, reason);
+    }
     this.closeTimer ??= setTimeout(() => {
-      if (this.ws !== ws) return;
+      if (this.ws !== ws) {
+        return;
+      }
       ws.terminate();
       this.onClosed(code ?? 1006, reason ?? "");
     }, CLOSE_TIMEOUT_MS);
   }
 
   private onClosed(code: number, reason: string) {
-    if (this._state === "closed") return;
+    if (this.connectionState === "closed") {
+      return;
+    }
     clearTimeout(this.closeTimer);
     this.closeTimer = undefined;
     clearTimeout(this.stableTimer);
@@ -693,15 +773,17 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.clearReconnect();
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = undefined;
-      this.connect().catch((error) =>
+      this.connect().catch((error: unknown) =>
         this.logger?.warn("[RECONNECT]", toError(error).message),
       );
     }, delay);
   }
 
   private setState(state: State) {
-    if (this._state === state) return;
-    this._state = state;
+    if (this.connectionState === state) {
+      return;
+    }
+    this.connectionState = state;
     this.emit("state", state);
   }
 
@@ -725,7 +807,9 @@ export class Socket extends EventEmitter<SocketEvents> {
         this.logger?.debugLog("[RECV]", node);
         this.offline.note(node);
         this.emit("node", node);
-        if (this.pendingQueries.settle(node)) continue;
+        if (this.pendingQueries.settle(node)) {
+          continue;
+        }
         if (!this.nodes.dispatch(node)) {
           this.logger?.debugLog("[UNHANDLED]", node.tag, node.attrs);
         }
@@ -735,11 +819,13 @@ export class Socket extends EventEmitter<SocketEvents> {
 
     this.frames.push(chunk);
     const serverHello = this.frames.next();
-    if (!serverHello || !this.noise) return;
+    if (!serverHello || !this.noise || !this.ws) {
+      return;
+    }
 
     const clientFinish =
       this.noise.readServerHelloAndBuildClientFinish(serverHello);
-    this.ws!.send(encodeFrame(clientFinish));
+    this.ws.send(encodeFrame(clientFinish));
     this.wire = this.noise.finishSocket();
     this.noise = null;
     this.setState("open");
@@ -749,13 +835,17 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.emit("open");
 
     const rest = this.frames.rest();
-    if (rest.length) this.onData(rest);
+    if (rest.length) {
+      this.onData(rest);
+    }
   }
 
   private createLogger() {
     const { features, logger, logLevel } = this.config;
     const isDebug = features.has("DebugLogger");
-    if (!isDebug && !logger && !logLevel) return null;
+    if (!isDebug && !logger && !logLevel) {
+      return null;
+    }
     return new Logger(logLevel ?? (isDebug ? "debug" : "info"), logger);
   }
 
@@ -769,10 +859,10 @@ export class Socket extends EventEmitter<SocketEvents> {
         this.logger?.warn("[LID-MAPPING]", pn, "moved", oldLid, "->", newLid);
         this.devices
           .invalidate([pn, oldLid, newLid])
-          .catch((error) => this.reportError(error));
+          .catch((error: unknown) => this.reportError(error));
         this.sending.keyHolders
           .replaceFor([pn, oldLid])
-          .catch((error) => this.reportError(error));
+          .catch((error: unknown) => this.reportError(error));
       },
       onUpdate: (updates) => {
         // a bit tricky to show the source
@@ -798,7 +888,7 @@ export class Socket extends EventEmitter<SocketEvents> {
       tag: "iq",
       attrs: { to: S_WHATSAPP_NET, type: "get", xmlns: "w:p" },
       content: [{ tag: "ping", attrs: {} }],
-    }).catch((error) =>
+    }).catch((error: unknown) =>
       this.logger?.warn("[KEEPALIVE]", toError(error).message),
     );
   }

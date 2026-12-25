@@ -103,7 +103,9 @@ const returned = (statement: Statement) => {
 const findUses = (body: Statement[]) => {
   const uses = new Map<string, Use>();
   for (const statement of body) {
-    if (statement.type === "VariableDeclaration") continue;
+    if (statement.type === "VariableDeclaration") {
+      continue;
+    }
     if (statement.type === "IfStatement" && !statement.alternate) {
       const { test } = statement;
       const value = returned(statement.consequent);
@@ -122,8 +124,9 @@ const findUses = (body: Statement[]) => {
     } else if (statement.type === "ReturnStatement" && statement.argument) {
       const { argument } = statement;
       // a mixin called in the return itself is read with the calls
-      if (isMakeResult(argument) || argument.type === "CallExpression")
+      if (isMakeResult(argument) || argument.type === "CallExpression") {
         continue;
+      }
       if (argument.type === "SequenceExpression") {
         const [test, value] = argument.expressions;
         const name = test && isSuccessOf(test);
@@ -186,7 +189,9 @@ export class IncomingParser {
 
   private readFunction(module: Module, fn: FunctionDeclaration): Shape {
     const [param] = fn.params;
-    if (param?.type !== "Identifier") throw new Error("a parser takes a node");
+    if (param?.type !== "Identifier") {
+      throw new Error("a parser takes a node");
+    }
     const root = newShape();
     const scope: Scope = {
       module,
@@ -198,15 +203,20 @@ export class IncomingParser {
     for (const statement of fn.body.body) {
       if (statement.type === "VariableDeclaration") {
         for (const { id, init } of statement.declarations) {
-          if (!init) continue;
-          if (id.type !== "Identifier")
+          if (!init) {
+            continue;
+          }
+          if (id.type !== "Identifier") {
             throw new Error(`unexpected ${id.type}`);
+          }
           if (init.type !== "CallExpression") {
             throw new Error(`unexpected ${init.type} in a variable`);
           }
           const use = scope.uses.get(id.name) ?? "optional";
           const node = this.readCall(scope, init, use);
-          if (node) scope.nodes.set(id.name, node);
+          if (node) {
+            scope.nodes.set(id.name, node);
+          }
         }
       } else if (
         statement.type === "ReturnStatement" &&
@@ -217,7 +227,9 @@ export class IncomingParser {
       }
     }
     // children first: merging replaces what a node holds
-    for (const node of scope.seen.reverse()) this.mergePending(scope, node);
+    for (const node of scope.seen.reverse()) {
+      this.mergePending(scope, node);
+    }
     return root;
   }
 
@@ -225,15 +237,21 @@ export class IncomingParser {
     const alternatives: Shape[] = [];
     let merged = node;
     for (const { node: target, shape, use } of pending) {
-      if (target !== node) continue;
-      if (use === "alternative") alternatives.push(shape);
-      else
+      if (target !== node) {
+        continue;
+      }
+      if (use === "alternative") {
+        alternatives.push(shape);
+      } else {
         merged = mergeAll(
           merged,
           use === "optional" ? asOptional(shape) : shape,
         );
+      }
     }
-    if (alternatives.length) merged = mergeAll(merged, mergeAny(alternatives));
+    if (alternatives.length) {
+      merged = mergeAll(merged, mergeAny(alternatives));
+    }
     Object.assign(node, merged);
   }
 
@@ -249,7 +267,7 @@ export class IncomingParser {
       this.addPending(scope, call, use, () =>
         this.parseFunction(scope.module, fn),
       );
-      return;
+      return undefined;
     }
     const moduleName =
       callee.type === "MemberExpression"
@@ -257,15 +275,21 @@ export class IncomingParser {
         : undefined;
     const name =
       callee.type === "MemberExpression" ? propertyName(callee) : undefined;
-    if (!moduleName || !name) throw new Error("unexpected call");
+    if (!moduleName || !name) {
+      throw new Error("unexpected call");
+    }
 
-    if (moduleName === REFERENCE) return; // reads the request we sent
+    if (moduleName === REFERENCE) {
+      return undefined;
+    } // reads the request we sent
     if (moduleName.startsWith("WASmaxIn")) {
-      if (KNOWN_MISSING.has(moduleName)) return;
+      if (KNOWN_MISSING.has(moduleName)) {
+        return undefined;
+      }
       this.addPending(scope, call, use, () =>
         this.parseExport(this.modules.get(moduleName), name),
       );
-      return;
+      return undefined;
     }
     if (moduleName !== UTILS && moduleName !== JID) {
       throw new Error(`unknown helper ${moduleName}.${name}`);
@@ -301,14 +325,14 @@ export class IncomingParser {
         ? mergeAll({ ...newShape(), attrs: { [attr.name]: known } }, single)
             .attrs[attr.name]!
         : attr.attr;
-      return;
+      return undefined;
     }
     if (moduleName === UTILS) {
       // `literalContent(helper, node, value)`
       const node = this.nodeOf(scope, args[name === "literalContent" ? 1 : 0]);
       if (CONTENT.has(name)) {
         node.content = true;
-        return;
+        return undefined;
       }
       const tag = stringLiteral(args[1]);
       if (tag !== undefined) {
@@ -318,7 +342,7 @@ export class IncomingParser {
               throw new Error(`<${node.tag}> can't also be <${tag}>`);
             }
             node.tag = tag;
-            return;
+            return undefined;
           case "flattenedChildWithTag":
             return this.addChild(scope, node, tag, false);
           case "optionalChild":
@@ -327,10 +351,10 @@ export class IncomingParser {
           case "mapHomogeneousChildrenWithTag":
           case "countHomogeneousChildrenWithTag":
             this.describeChild(scope, node, tag, true, args[2]);
-            return;
+            return undefined;
           case "childWithTag":
             this.describeChild(scope, node, tag, false, args[2]);
-            return;
+            return undefined;
           case "mapChildrenWithTag":
           case "countChildrenWithTag": {
             const min = args[2];
@@ -338,7 +362,7 @@ export class IncomingParser {
               throw new Error(`${name} without a minimum`);
             }
             this.describeChild(scope, node, tag, min.value === 0, args[4]);
-            return;
+            return undefined;
           }
         }
       }
@@ -362,11 +386,17 @@ export class IncomingParser {
     };
 
     if (moduleName === JID) {
-      if (name === "literalJid") return at(1, this.literalValues(args[3]));
-      if (/^attr\w*Jid/.test(name)) return at(0, null);
-      return;
+      if (name === "literalJid") {
+        return at(1, this.literalValues(args[3]));
+      }
+      if (/^attr\w*Jid/.test(name)) {
+        return at(0, null);
+      }
+      return undefined;
     }
-    if (STRING_ATTRS.has(name)) return at(0, null);
+    if (STRING_ATTRS.has(name)) {
+      return at(0, null);
+    }
     switch (name) {
       case "attrStringEnum":
         return at(0, this.enumValues(args[2]));
@@ -386,11 +416,13 @@ export class IncomingParser {
             : undefined;
         const read =
           inner && innerName && this.readAttr(inner, innerName, rest);
-        if (!read) throw new Error(`unknown helper ${inner}.${innerName}`);
+        if (!read) {
+          throw new Error(`unknown helper ${inner}.${innerName}`);
+        }
         return { ...read, attr: { ...read.attr, optional: true } };
       }
     }
-    return;
+    return undefined;
   }
 
   /** a value compared with a variable could be anything */
@@ -402,7 +434,9 @@ export class IncomingParser {
     if (node?.type === "MemberExpression") {
       const moduleName = importedModule(node.object);
       const name = propertyName(node);
-      if (moduleName && name) return this.modules.enumValues(moduleName, name);
+      if (moduleName && name) {
+        return this.modules.enumValues(moduleName, name);
+      }
     }
     throw new Error("attrStringEnum without an enum");
   }
@@ -415,7 +449,9 @@ export class IncomingParser {
   ) {
     const child = (parent.children[tag] ??= { optional, shape: newShape(tag) });
     child.optional &&= optional;
-    if (!scope.seen.includes(child.shape)) scope.seen.push(child.shape);
+    if (!scope.seen.includes(child.shape)) {
+      scope.seen.push(child.shape);
+    }
     return child.shape;
   }
 
@@ -445,7 +481,9 @@ export class IncomingParser {
       const moduleName = importedModule(parser.object);
       const name = propertyName(parser);
       // accepts any child with the tag
-      if (moduleName === RESULT && name === "makeResult") return newShape();
+      if (moduleName === RESULT && name === "makeResult") {
+        return newShape();
+      }
       if (moduleName?.startsWith("WASmaxIn") && name) {
         return this.parseExport(this.modules.get(moduleName), name);
       }
@@ -456,7 +494,9 @@ export class IncomingParser {
   private localFunction({ module }: Scope, node: Expression) {
     const fn =
       node.type === "Identifier" ? module.functions.get(node.name) : undefined;
-    if (!fn) throw new Error("call to an unknown function");
+    if (!fn) {
+      throw new Error("call to an unknown function");
+    }
     return fn;
   }
 
@@ -468,7 +508,9 @@ export class IncomingParser {
         : argument;
     const node =
       variable?.type === "Identifier" ? nodes.get(variable.name) : undefined;
-    if (!node) throw new Error("expected a node");
+    if (!node) {
+      throw new Error("expected a node");
+    }
     return node;
   }
 }

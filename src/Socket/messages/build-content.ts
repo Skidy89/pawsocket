@@ -25,7 +25,9 @@ const buildReaction = (
   { key, text }: ReactContent["react"],
   chat: string,
 ): Message => {
-  if (!key.id) throw new Error("Cannot react to a message without its id");
+  if (!key.id) {
+    throw new Error("Cannot react to a message without its id");
+  }
   const author = key.participant ?? key.senderJid;
   const isOthers = !key.fromMe && isGroupJid(chat);
   if (isOthers && !author) {
@@ -71,7 +73,9 @@ const buildContacts = (
   contextInfo: ContextInfo | undefined,
 ): Message => {
   const [first] = contacts;
-  if (!first) throw new Error("Cannot send an empty list of contacts");
+  if (!first) {
+    throw new Error("Cannot send an empty list of contacts");
+  }
   if (contacts.length === 1) {
     return {
       contactMessage: {
@@ -87,7 +91,9 @@ const buildContacts = (
 
 const buildPollOptions = (values: readonly string[]) => {
   const options: Message_PollCreationMessage_Option[] = [];
-  for (const optionName of values) options.push({ optionName });
+  for (const optionName of values) {
+    options.push({ optionName });
+  }
   return options;
 };
 
@@ -117,9 +123,17 @@ export const buildContent = (
   chat: string,
   contextInfo: ContextInfo | undefined,
 ): Message => {
-  if (content.react) return buildReaction(content.react, chat);
-  if (content.location) return buildLocation(content.location, contextInfo);
-  if (content.contacts) return buildContacts(content.contacts, contextInfo);
-  if (content.poll) return buildPoll(content.poll, contextInfo);
+  if (content.react) {
+    return buildReaction(content.react, chat);
+  }
+  if (content.location) {
+    return buildLocation(content.location, contextInfo);
+  }
+  if (content.contacts) {
+    return buildContacts(content.contacts, contextInfo);
+  }
+  if (content.poll) {
+    return buildPoll(content.poll, contextInfo);
+  }
   return buildText(content.text, contextInfo);
 };

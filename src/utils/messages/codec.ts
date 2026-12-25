@@ -13,7 +13,9 @@ export interface MessageRow {
 
 export const toRow = (message: WAMessage): MessageRow | undefined => {
   const { key } = message;
-  if (!key?.id || !key.remoteJid) return undefined;
+  if (!key?.id || !key.remoteJid) {
+    return undefined;
+  }
   if (!message.message && message.messageStubType === undefined) {
     return undefined;
   }

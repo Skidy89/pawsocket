@@ -62,11 +62,19 @@ const isRootKeyProtocol = (protocol: proto.Message_ProtocolMessage) => {
         : protocol.type === ProtocolType.GROUP_ROOT_KEY_SHARE
           ? "groupRootKeyShare"
           : undefined;
-  if (!field) return false;
-  // a request may leave out which key it wants
-  if (protocol.type !== ProtocolType.GROUP_ROOT_KEY_REQUEST && !protocol[field])
+  if (!field) {
     return false;
-  if (protocol.additionalPromptIds?.length) return false;
+  }
+  // a request may leave out which key it wants
+  if (
+    protocol.type !== ProtocolType.GROUP_ROOT_KEY_REQUEST &&
+    !protocol[field]
+  ) {
+    return false;
+  }
+  if (protocol.additionalPromptIds?.length) {
+    return false;
+  }
   return setKeys(protocol).every(
     (key) => key === "type" || key === field || key === "additionalPromptIds",
   );
@@ -84,7 +92,9 @@ const isRootKeyPayload = (message: proto.Message) => {
 /** our own devices wrap it in a `deviceSentMessage`, which may hold nothing else */
 const isTaggedPayload = (message: proto.Message) => {
   const sent = message.deviceSentMessage;
-  if (!sent) return isRootKeyPayload(message);
+  if (!sent) {
+    return isRootKeyPayload(message);
+  }
   return (
     !!sent.message &&
     hasOnly(message, "deviceSentMessage") &&
@@ -100,9 +110,13 @@ export const isGroupRootKeyStanza = (node: BinaryNode) =>
  * that hands out the sender key followed by the `skmsg` with the payload.
  */
 export const hasGroupRootKeyLayout = (node: BinaryNode) => {
-  if (!isGroupJid(node.attrs["from"])) return false;
+  if (!isGroupJid(node.attrs["from"])) {
+    return false;
+  }
   const encs = getChildren(node, "enc").map((enc) => enc.attrs["type"]);
-  if (encs.length === 1) return true;
+  if (encs.length === 1) {
+    return true;
+  }
   const [first, second, ...others] = encs;
   return (
     !others.length &&
@@ -121,8 +135,12 @@ export const fitsGroupRootKeyPart = (
   part: GroupRootKeyPart,
   { group, isDirect }: { group: string; isDirect: boolean },
 ) => {
-  if (part === "sender-key") return isSenderKeyOnly(message, group);
-  if (isDirect && isSenderKeyOnly(message, group)) return true;
+  if (part === "sender-key") {
+    return isSenderKeyOnly(message, group);
+  }
+  if (isDirect && isSenderKeyOnly(message, group)) {
+    return true;
+  }
   return isTaggedPayload(message);
 };
 
@@ -171,7 +189,9 @@ export type GroupRootKeyContent =
     };
 
 export const parseKeyId = (keyId: string | undefined) => {
-  if (keyId === undefined || !KEY_ID.test(keyId)) return undefined;
+  if (keyId === undefined || !KEY_ID.test(keyId)) {
+    return undefined;
+  }
   const id = Number(keyId);
   return id <= MAX_KEY_ID ? id : undefined;
 };
@@ -201,16 +221,25 @@ const toEntries = (share: proto.GroupRootKeyShare | undefined) => {
   const entries: GroupRootKeyEntry[] = [];
   for (const raw of (share?.keys ?? []).slice(0, MAX_SHARE_INPUT)) {
     const entry = toEntry(raw);
-    if (!entry || seen.has(entry.keyId)) continue;
+    if (!entry || seen.has(entry.keyId)) {
+      continue;
+    }
     seen.add(entry.keyId);
     entries.push(entry);
   }
   const [current, ...past] = entries;
-  if (!current) return [];
+  if (!current) {
+    return [];
+  }
   while (past.length > MAX_PAST_KEYS) {
     let oldest = 0;
-    for (const [index, entry] of past.entries()) {
-      if (entry.keyId < (past[oldest]?.keyId ?? 0)) oldest = index;
+    let oldestId = Infinity;
+    for (let index = 0; index < past.length; index++) {
+      const keyId = past[index]?.keyId ?? Infinity;
+      if (keyId < oldestId) {
+        oldest = index;
+        oldestId = keyId;
+      }
     }
     past.splice(oldest, 1);
   }
@@ -230,33 +259,33 @@ export const parseGroupRootKeyMessage = (
         }
       : undefined;
   }
-  switch (protocolMessage.type) {
-    case ProtocolType.GROUP_ROOT_KEY_SHARE:
-      return {
-        type: "share",
-        entries: toEntries(protocolMessage.groupRootKeyShare),
-        isLegacyField: false,
-      };
-    case ProtocolType.GROUP_ROOT_KEY_REQUEST:
-      return {
-        type: "request",
-        keyId: parseKeyId(protocolMessage.groupRootKeyRequest?.keyId),
-      };
-    case ProtocolType.MEMBERSHIP_FORM_KEY_FINGERPRINT_VERIFICATION: {
-      const verification =
-        protocolMessage.membershipFormKeyFingerprintVerification;
-      return {
-        type: "verification",
-        requestId: verification?.requestId,
-        keyId: parseKeyId(verification?.keyId),
-        keyFingerprint: verification?.keyFingerprint
-          ? new Uint8Array(verification.keyFingerprint)
-          : undefined,
-      };
-    }
-    default:
-      return undefined;
+  const { type } = protocolMessage;
+  if (type === ProtocolType.GROUP_ROOT_KEY_SHARE) {
+    return {
+      type: "share",
+      entries: toEntries(protocolMessage.groupRootKeyShare),
+      isLegacyField: false,
+    };
   }
+  if (type === ProtocolType.GROUP_ROOT_KEY_REQUEST) {
+    return {
+      type: "request",
+      keyId: parseKeyId(protocolMessage.groupRootKeyRequest?.keyId),
+    };
+  }
+  if (type === ProtocolType.MEMBERSHIP_FORM_KEY_FINGERPRINT_VERIFICATION) {
+    const verification =
+      protocolMessage.membershipFormKeyFingerprintVerification;
+    return {
+      type: "verification",
+      requestId: verification?.requestId,
+      keyId: parseKeyId(verification?.keyId),
+      keyFingerprint: verification?.keyFingerprint
+        ? new Uint8Array(verification.keyFingerprint)
+        : undefined,
+    };
+  }
+  return undefined;
 };
 
 export interface GroupRootKeyUpdate {

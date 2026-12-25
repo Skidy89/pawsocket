@@ -10,7 +10,9 @@ const copyContext = (context: ContextInfo): ContextInfo =>
   ContextInfo.decode(ContextInfo.encode(context).finish());
 
 const dropContext = (part: { contextInfo?: ContextInfo } | undefined) => {
-  if (part) part.contextInfo = undefined;
+  if (part) {
+    part.contextInfo = undefined;
+  }
 };
 
 const quotedContent = (message: Message): Message => {
@@ -62,9 +64,15 @@ export const buildContext = ({
   mentions,
   quoted,
 }: ContextParts): ContextInfo | undefined => {
-  if (!mentions && !quoted) return base;
+  if (!mentions && !quoted) {
+    return base;
+  }
   const context: ContextInfo = base ? copyContext(base) : {};
-  if (mentions) context.mentionedJid = mentions;
-  if (quoted) addQuoted(context, quoted, chat, me);
+  if (mentions) {
+    context.mentionedJid = mentions;
+  }
+  if (quoted) {
+    addQuoted(context, quoted, chat, me);
+  }
   return context;
 };

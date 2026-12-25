@@ -80,7 +80,9 @@ export class PreKeys {
 
   private async hasCurrent() {
     const { nextPreKeyId } = this.sock.auth.creds;
-    if (nextPreKeyId === undefined) return true;
+    if (nextPreKeyId === undefined) {
+      return true;
+    }
     const currentId = nextPreKeyId === 1 ? MAX_PREKEY_ID : nextPreKeyId - 1;
     return (await this.get(currentId)) !== undefined;
   }
@@ -92,9 +94,13 @@ export class PreKeys {
         attrs: { to: S_WHATSAPP_NET, type: "get", xmlns: "encrypt" },
         content: [{ tag: "digest", attrs: {} }],
       });
-      if (getChild(result, "digest")) return;
+      if (getChild(result, "digest")) {
+        return;
+      }
     } catch (error) {
-      if (!(error instanceof QueryError) || error.code !== 404) throw error;
+      if (!(error instanceof QueryError) || error.code !== 404) {
+        throw error;
+      }
     }
     await this.upload();
   }
@@ -115,9 +121,9 @@ export class PreKeys {
     await this.sock.updateCreds({ signedPreKey: next });
   }
 
-  upload(count = INITIAL_PREKEY_COUNT): Promise<void> {
+  async upload(count = INITIAL_PREKEY_COUNT): Promise<void> {
     this.uploading ??= this.locks
-      .run("unuploaded", () => this.uploadBatch(count))
+      .run("unuploaded", async () => this.uploadBatch(count))
       .finally(() => {
         this.uploading = undefined;
       });
@@ -125,12 +131,14 @@ export class PreKeys {
   }
 
   /** a key to give to one contact directly, so it must never be uploaded */
-  takeOne(): Promise<[id: number, keyPair: KeyPair]> {
+  async takeOne(): Promise<[id: number, keyPair: KeyPair]> {
     return this.locks.run("unuploaded", async () => {
       // one spare: `hasCurrent` takes a used up latest key for a lost store
       const { preKeys, nextId } = await this.takeUnuploaded(1, 1);
       const [preKey] = preKeys;
-      if (!preKey) throw new Error("No pre-key available");
+      if (!preKey) {
+        throw new Error("No pre-key available");
+      }
       await this.sock.updateCreds({ firstUnuploadedPreKeyId: nextId });
       return preKey;
     });
@@ -170,6 +178,10 @@ export class PreKeys {
     this.sock.logger?.log("[PREKEYS] uploaded", preKeys.length);
   }
 
+  private isOpen() {
+    return this.sock.state === "open";
+  }
+
   private async send(
     stanza: BinaryNode,
     deadline: number,
@@ -181,10 +193,14 @@ export class PreKeys {
       const delay = 1000 * 2 ** retries;
       const canRetry =
         retries < MAX_UPLOAD_RETRIES && Date.now() + delay < deadline;
-      if (!canRetry || this.sock.state !== "open") throw error;
+      if (!canRetry || !this.isOpen()) {
+        throw error;
+      }
       this.sock.logger?.warn("[PREKEYS] retrying in", delay, String(error));
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      if (this.sock.state !== "open") throw error;
+      await Bun.sleep(delay);
+      if (!this.isOpen()) {
+        throw error;
+      }
       await this.send(stanza, deadline, retries + 1);
     }
   }
@@ -194,7 +210,9 @@ export class PreKeys {
     const nextId = creds.nextPreKeyId ?? 1;
     const firstId = wrapPreKeyId(creds.firstUnuploadedPreKeyId ?? 1);
     const pending = (nextId - firstId + MAX_PREKEY_ID) % MAX_PREKEY_ID;
-    if (pending < count + spare) await this.generate(count + spare - pending);
+    if (pending < count + spare) {
+      await this.generate(count + spare - pending);
+    }
 
     const ids = Array.from({ length: count }, (_, index) =>
       wrapPreKeyId(firstId + index),
@@ -203,7 +221,9 @@ export class PreKeys {
     const preKeys: [id: number, keyPair: KeyPair][] = [];
     for (const id of ids) {
       const keyPair = stored.get(String(id));
-      if (keyPair) preKeys.push([id, keyPair]);
+      if (keyPair) {
+        preKeys.push([id, keyPair]);
+      }
     }
     return { preKeys, nextId: wrapPreKeyId(firstId + count) };
   }
@@ -233,7 +253,7 @@ export class PreKeys {
     await this.sock.auth.keys.set({ "pre-key": { [String(id)]: null } });
     this.usedSinceCheck = true;
     if (!this.isToppingUp) {
-      this.topUp().catch((error) =>
+      this.topUp().catch((error: unknown) =>
         this.sock.logger?.warn("[PREKEYS] top-up failed", String(error)),
       );
     }
@@ -245,7 +265,6 @@ export class PreKeys {
     try {
       while (this.usedSinceCheck) {
         this.usedSinceCheck = false;
-        // eslint-disable-next-line no-await-in-loop
         await this.uploadIfRequired();
       }
     } finally {

@@ -40,7 +40,9 @@ export const verifyPairSuccess = (
 
   const { details, hmac, accountType } =
     proto.ADVSignedDeviceIdentityHMAC.decode(deviceIdentityNode.content);
-  if (!details || !hmac) throw new Error("Missing ADV details/hmac");
+  if (!details || !hmac) {
+    throw new Error("Missing ADV details/hmac");
+  }
 
   const hmacPrefix =
     accountType === proto.ADVEncryptionType.HOSTED

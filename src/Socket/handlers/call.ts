@@ -12,7 +12,9 @@ const ANSWERED_WITH_RECEIPT = new Set([
 
 const answer = (sock: Socket, node: BinaryNode) => {
   const { id, from } = node.attrs;
-  if (!id || !from) return;
+  if (!id || !from) {
+    return;
+  }
   const [action] = getChildren(node);
   const callId = action?.attrs["call-id"];
   const creator = action?.attrs["call-creator"];
@@ -30,7 +32,9 @@ const answer = (sock: Socket, node: BinaryNode) => {
     return;
   }
   const attrs: Record<string, string> = { to: from, id, class: "call" };
-  if (action) attrs["type"] = action.tag;
+  if (action) {
+    attrs["type"] = action.tag;
+  }
   sock.sendNode({ tag: "ack", attrs });
 };
 

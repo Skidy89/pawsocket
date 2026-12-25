@@ -17,16 +17,20 @@ export class USyncBackoff {
   constructor(private readonly getLogger: () => Logger | null) {}
 
   async waitFor(query: USyncQueryShape) {
-    if (canSkip(query)) return;
+    if (canSkip(query)) {
+      return;
+    }
     await Promise.all(
-      query.protocols.map(({ name }) => this.backoffs.get(name)),
+      query.protocols.map(async ({ name }) => this.backoffs.get(name)),
     );
   }
 
   record({ protocols }: USyncQueryShape, { errors }: USyncResult) {
     for (const { name } of protocols) {
       const delayMs = errors.get(name)?.backoffMs;
-      if (delayMs) this.start(name, Math.min(delayMs, MAX_TIMEOUT_MS));
+      if (delayMs) {
+        this.start(name, Math.min(delayMs, MAX_TIMEOUT_MS));
+      }
     }
   }
 
@@ -34,7 +38,9 @@ export class USyncBackoff {
     this.getLogger()?.log("[USYNC] backoff", name, delayMs, "ms");
     const backoff = new Promise<void>((resolve) => {
       setTimeout(() => {
-        if (this.backoffs.get(name) === backoff) this.backoffs.delete(name);
+        if (this.backoffs.get(name) === backoff) {
+          this.backoffs.delete(name);
+        }
         resolve();
       }, delayMs).unref();
     });

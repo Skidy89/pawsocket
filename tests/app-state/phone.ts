@@ -48,7 +48,11 @@ const expand = ({ data }: Key) => {
   };
 };
 
-const valueMacOf = (key: Key, operation: number, content: Buffer) => {
+const valueMacOf = (
+  key: Key,
+  operation: proto.SyncdMutation_SyncdOperation | undefined,
+  content: Buffer,
+) => {
   const length = Buffer.alloc(8);
   length[7] = 1 + key.id.length;
   return createHmac("sha512", expand(key).value)
@@ -157,9 +161,13 @@ export class Phone {
     for (const { operation, record } of mutations) {
       const mac = record!.index!.blob!.toString("base64");
       const old = this.entries.get(mac);
-      if (old) hash = addTo(hash, old.value!.blob!.subarray(-32), -1);
+      if (old) {
+        hash = addTo(hash, old.value!.blob!.subarray(-32), -1);
+      }
       if (operation === REMOVE) {
-        if (!old) throw new Error("Removes what isn't there");
+        if (!old) {
+          throw new Error("Removes what isn't there");
+        }
         this.entries.delete(mac);
       } else {
         hash = addTo(hash, record!.value!.blob!.subarray(-32), 1);
@@ -333,7 +341,9 @@ export class Phone {
     } else {
       const newer = this.patches.filter(({ version }) => version > from);
       const page = newer.slice(0, this.pageSize);
-      if (page.length < newer.length) attrs["has_more_patches"] = "true";
+      if (page.length < newer.length) {
+        attrs["has_more_patches"] = "true";
+      }
       if (page.length) {
         content.push({
           tag: "patches",
@@ -351,5 +361,7 @@ export class Phone {
 }
 
 const expectSame = (actual: Buffer, expected: Buffer) => {
-  if (!actual.equals(expected)) throw new Error("Wrong MAC");
+  if (!actual.equals(expected)) {
+    throw new Error("Wrong MAC");
+  }
 };

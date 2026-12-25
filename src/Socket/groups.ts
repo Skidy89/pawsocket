@@ -73,7 +73,9 @@ const settingNodes = (settings: GroupSettings): BinaryNode[] => {
   const nodes: BinaryNode[] = [];
   for (const [name, on, off] of TOGGLES) {
     const enabled = settings[name];
-    if (enabled === undefined) continue;
+    if (enabled === undefined) {
+      continue;
+    }
     nodes.push({ tag: enabled ? on : off, attrs: {} });
   }
   const { ephemeralDuration, joinApproval } = settings;
@@ -98,7 +100,9 @@ const settingNodes = (settings: GroupSettings): BinaryNode[] => {
 
 const isIn = (participants: readonly GroupParticipant[], jid: string) => {
   for (const other of participants) {
-    if (areJidsSameUser(other.jid, jid)) return true;
+    if (areJidsSameUser(other.jid, jid)) {
+      return true;
+    }
   }
   return false;
 };
@@ -191,6 +195,7 @@ const applyUpdate = (info: GroupInfo, update: GroupUpdate): boolean => {
     case "modify":
     case "dirty":
     case "unknown":
+    default:
       return false;
   }
 };
@@ -216,7 +221,7 @@ export class Groups {
               }
               return saved;
             },
-            write: (records) =>
+            write: async (records) =>
               keys.set({ "group-info": Object.fromEntries(records) }),
           }
         : undefined,
@@ -244,7 +249,9 @@ export class Groups {
       ],
     });
     const node = getChild(reply, "group");
-    if (!node) throw new Error(`No metadata for ${id}`);
+    if (!node) {
+      throw new Error(`No metadata for ${id}`);
+    }
     await this.sock.lidMapping.learnExtracted(fromGroupNode(reply));
     return parseGroupInfo(node);
   }
@@ -285,17 +292,26 @@ export class Groups {
           attrs: { jid },
         })),
       },
-    ]).catch((error) => {
-      if (error.code === 403) throw new Error(`Not an admin of ${group}`);
-    })
-    if (!reply) throw new Error(`Failed to ${action} participants of ${group}`);
+    ]).catch((error: unknown) => {
+      if (error instanceof QueryError && error.code === 403) {
+        throw new Error(`Not an admin of ${group}`);
+      }
+      return undefined;
+    });
+    if (!reply) {
+      throw new Error(`Failed to ${action} participants of ${group}`);
+    }
     const child = getChild(reply, action);
-    if (!child) throw new Error(`cannot ${action} participants of ${group}`);
+    if (!child) {
+      throw new Error(`cannot ${action} participants of ${group}`);
+    }
 
     const results: GroupParticipantResult[] = [];
     for (const participant of getChildren(child, "participant")) {
       const { jid, error } = participant.attrs;
-      if (!jid) throw new Error("participant missing jid");
+      if (!jid) {
+        throw new Error("participant missing jid");
+      }
       results.push(
         error
           ? // probably will be better to throw an error, so the query refuses and the developer can handle it
@@ -307,11 +323,15 @@ export class Groups {
             },
       );
     }
-    if (!returnJid) return results;
+    if (!returnJid) {
+      return results;
+    }
 
     const lids: string[] = [];
     for (const { status, jid } of results) {
-      if (status === "success" && isLidJid(jid)) lids.push(jid);
+      if (status === "success" && isLidJid(jid)) {
+        lids.push(jid);
+      }
     }
     const pns = await this.sock.lidMapping.getPns(lids);
     for (const result of results) {
@@ -330,8 +350,12 @@ export class Groups {
     const attrs: BinaryNode["attrs"] = {
       id: randomBytes(8).toString("hex").toUpperCase(),
     };
-    if (descriptionId) attrs["prev"] = descriptionId;
-    if (!description) attrs["delete"] = "true";
+    if (descriptionId) {
+      attrs["prev"] = descriptionId;
+    }
+    if (!description) {
+      attrs["delete"] = "true";
+    }
     await this.change(group, [
       {
         tag: "description",
@@ -354,14 +378,20 @@ export class Groups {
     settings: GroupSettings,
   ): Promise<void> {
     const nodes = settingNodes(settings);
-    if (nodes.length) await this.change(group, nodes);
+    if (nodes.length) {
+      await this.change(group, nodes);
+    }
   }
 
   async get(group: string): Promise<GroupInfo> {
     const refused = this.unavailable.get(group);
-    if (refused) throw refused;
+    if (refused) {
+      throw refused;
+    }
     const cached = (await this.cache.getMany([group])).get(group);
-    if (cached && this.cache.isTrusted(group)) return cached;
+    if (cached && this.cache.isTrusted(group)) {
+      return cached;
+    }
 
     const request = this.pending.get(group) ?? this.fetchMetadata(group);
     this.pending.set(group, request);
@@ -369,7 +399,9 @@ export class Groups {
       const info = await request;
       const isCurrent =
         this.pending.get(group) === request || this.cache.peek(group) === info;
-      if (!isCurrent) return await this.get(group);
+      if (!isCurrent) {
+        return await this.get(group);
+      }
       if (this.cache.peek(group) !== info) {
         this.cache.setFresh(group, info);
         await this.cache.flush();
@@ -388,7 +420,9 @@ export class Groups {
       }
       throw error;
     } finally {
-      if (this.pending.get(group) === request) this.pending.delete(group);
+      if (this.pending.get(group) === request) {
+        this.pending.delete(group);
+      }
     }
   }
 
@@ -475,9 +509,13 @@ export class Groups {
       return;
     }
     const info = this.cache.peek(group);
-    if (!info) this.cache.delete(group);
-    else if (applyUpdate(info, update)) this.cache.set(group, info);
-    else this.cache.delete(group);
+    if (!info) {
+      this.cache.delete(group);
+    } else if (applyUpdate(info, update)) {
+      this.cache.set(group, info);
+    } else {
+      this.cache.delete(group);
+    }
   }
 
   private includesMe(participants: readonly GroupParticipant[]) {
@@ -494,7 +532,9 @@ export class Groups {
       content: [{ tag: "query", attrs: { request: "interactive" } }],
     });
     const node = getChild(reply, "group");
-    if (!node) throw new Error(`No metadata for ${group}`);
+    if (!node) {
+      throw new Error(`No metadata for ${group}`);
+    }
     await this.sock.lidMapping.learnExtracted(fromGroupNode(reply));
     return parseGroupInfo(node);
   }

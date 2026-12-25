@@ -17,7 +17,9 @@ import type { EncryptUpdate } from "./types";
 /** the group whose properties changed: some, like `member_link_mode`, are only notified through mex */
 const changedGroup = (data: Record<string, unknown>): string | undefined => {
   const change = data["xwa2_notify_group_on_prop_change"];
-  if (typeof change !== "object" || change === null) return undefined;
+  if (typeof change !== "object" || change === null) {
+    return undefined;
+  }
   return "id" in change && typeof change.id === "string"
     ? change.id
     : undefined;
@@ -31,8 +33,10 @@ export class Notifications {
   constructor(private readonly sock: Socket) {}
 
   register() {
-    this.sock.onNode({ tag: "notification" }, (node) => {
-      const task = this.receive(node).finally(() => this.active.delete(task));
+    this.sock.onNode({ tag: "notification" }, async (node) => {
+      const task = this.receive(node).finally(() => {
+        this.active.delete(task);
+      });
       this.active.add(task);
       return task;
     });
@@ -48,9 +52,11 @@ export class Notifications {
 
   private async receive(node: BinaryNode) {
     const { from } = node.attrs;
-    if (!from) return;
+    if (!from) {
+      return;
+    }
     try {
-      await this.locks.run(from, () => this.handle(node, from));
+      await this.locks.run(from, async () => this.handle(node, from));
     } finally {
       this.sock.sendAck(node);
     }
@@ -97,7 +103,9 @@ export class Notifications {
         break;
       case "mex": {
         const group = changedGroup(notification.data);
-        if (group) await this.sock.groups.invalidate(group);
+        if (group) {
+          await this.sock.groups.invalidate(group);
+        }
         break;
       }
       case "account_sync":
@@ -117,7 +125,7 @@ export class Notifications {
         if (notification.stage === "primary_hello") {
           this.sock.pairingCode
             .onHello(node)
-            .catch((error) => this.sock.reportError(error));
+            .catch((error: unknown) => this.sock.reportError(error));
         }
         break;
       case "privacy_token":
@@ -126,6 +134,9 @@ export class Notifications {
           node.attrs["sender_lid"] ?? from,
         );
         break;
+      case "contacts":
+      case "mediaretry":
+      case "picture":
       case "newsletter":
         await this.receiveNewsletterMessages(node, from);
         break;
@@ -143,7 +154,9 @@ export class Notifications {
   private async forgetDevices(from: string, areGone: boolean) {
     const jids = await this.addressesOf(from);
     await this.sock.devices.invalidate(jids);
-    if (areGone) await this.sock.sending.keyHolders.replaceFor(jids);
+    if (areGone) {
+      await this.sock.sending.keyHolders.replaceFor(jids);
+    }
   }
 
   private async removeDevices(
@@ -172,11 +185,15 @@ export class Notifications {
   }
 
   private async receiveNewsletterMessages(node: BinaryNode, from: string) {
-    if (isIgnoredJid(this.sock, from)) return;
+    if (isIgnoredJid(this.sock, from)) {
+      return;
+    }
     for (const child of getChildren(node, "message")) {
       const plaintext = getBinaryContent(getChild(child, "plaintext"));
       const id = child.attrs["message_id"] ?? child.attrs["server_id"];
-      if (!plaintext || !id) continue;
+      if (!plaintext || !id) {
+        continue;
+      }
       try {
         await this.sock.messages.publish({
           key: {

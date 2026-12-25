@@ -78,7 +78,9 @@ const verifiedContact = (message: WAMessage): Contact | undefined => {
 
 const addConversation = (batch: HistoryBatch, chat: Chat) => {
   const { id, pnJid, lidJid, messages } = chat;
-  if (!id) return;
+  if (!id) {
+    return;
+  }
 
   batch.contacts.push({
     id,
@@ -92,19 +94,26 @@ const addConversation = (batch: HistoryBatch, chat: Chat) => {
   let pn = isLid ? pnJid || undefined : undefined;
   let latest: proto.HistorySyncMsg | undefined;
   for (const { message } of messages ?? []) {
-    if (!message) continue;
+    if (!message) {
+      continue;
+    }
     batch.messages.push(message);
     latest ??= { message };
-    if (isLid) pn ??= pnFromReceipt(message);
+    if (isLid) {
+      pn ??= pnFromReceipt(message);
+    }
     if (!message.key?.fromMe && !chat.lastMessageRecvTimestamp) {
       chat.lastMessageRecvTimestamp = longToNumber(message.messageTimestamp);
     }
     const contact = verifiedContact(message);
-    if (contact) batch.contacts.push(contact);
+    if (contact) {
+      batch.contacts.push(contact);
+    }
   }
 
-  if (pn) batch.lidPnMappings.push({ lid: id, pn });
-  else if (lidJid && isPnJid(id)) {
+  if (pn) {
+    batch.lidPnMappings.push({ lid: id, pn });
+  } else if (lidJid && isPnJid(id)) {
     batch.lidPnMappings.push({ lid: lidJid, pn: id });
   }
   chat.messages = latest ? [latest] : undefined;
@@ -115,7 +124,9 @@ const addInlineContact = (batch: HistoryBatch, bytes: Uint8Array) => {
   const { pnJid, lidJid, fullName, firstName, username } =
     proto.InlineContact.decode(bytes);
   const id = pnJid || lidJid;
-  if (!id) return;
+  if (!id) {
+    return;
+  }
   batch.contacts.push({
     id,
     name: fullName || firstName || username || undefined,
@@ -123,7 +134,9 @@ const addInlineContact = (batch: HistoryBatch, bytes: Uint8Array) => {
     lid: lidJid || undefined,
     phoneNumber: pnJid || undefined,
   });
-  if (pnJid && lidJid) batch.lidPnMappings.push({ lid: lidJid, pn: pnJid });
+  if (pnJid && lidJid) {
+    batch.lidPnMappings.push({ lid: lidJid, pn: pnJid });
+  }
 };
 
 const addField = (batch: HistoryBatch, tag: number, reader: BinaryReader) => {
@@ -136,7 +149,9 @@ const addField = (batch: HistoryBatch, tag: number, reader: BinaryReader) => {
       break;
     case HISTORY_TAG.pushname: {
       const { id, pushname } = proto.Pushname.decode(reader.bytes());
-      if (id) batch.contacts.push({ id, notify: pushname });
+      if (id) {
+        batch.contacts.push({ id, notify: pushname });
+      }
       break;
     }
     case HISTORY_TAG.pastParticipants:
@@ -151,7 +166,9 @@ const addField = (batch: HistoryBatch, tag: number, reader: BinaryReader) => {
       const { lidJid, pnJid } = proto.PhoneNumberToLIDMapping.decode(
         reader.bytes(),
       );
-      if (lidJid && pnJid) batch.lidPnMappings.push({ lid: lidJid, pn: pnJid });
+      if (lidJid && pnJid) {
+        batch.lidPnMappings.push({ lid: lidJid, pn: pnJid });
+      }
       break;
     }
     case HISTORY_TAG.inlineContact:
@@ -211,7 +228,9 @@ const readConversation = (data: Uint8Array): Chat => {
 };
 
 const pairOf = ({ id, pnJid, lidJid }: Chat): LidPnPair | undefined => {
-  if (id && isLidJid(id)) return pnJid ? { lid: id, pn: pnJid } : undefined;
+  if (id && isLidJid(id)) {
+    return pnJid ? { lid: id, pn: pnJid } : undefined;
+  }
   return lidJid && id && isPnJid(id) ? { lid: lidJid, pn: id } : undefined;
 };
 
@@ -223,7 +242,9 @@ export const readHistoryEssentials = (data: Uint8Array): HistoryEssentials => {
     if (tag === HISTORY_TAG.conversation) {
       const chat = readConversation(reader.bytes());
       const pair = pairOf(chat);
-      if (pair) batch.lidPnMappings.push(pair);
+      if (pair) {
+        batch.lidPnMappings.push(pair);
+      }
       batch.chats.push(chat);
     } else if (
       tag === HISTORY_TAG.lidMapping ||

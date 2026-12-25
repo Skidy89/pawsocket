@@ -38,14 +38,14 @@ export class History {
     const notification = content?.protocolMessage?.historySyncNotification;
     if (notification && message.key.fromMe) {
       this.locks
-        .run("sync", () => this.sync(message.key.id, notification))
-        .catch((error) => this.sock.reportError(error));
+        .run("sync", async () => this.sync(message.key.id, notification))
+        .catch((error: unknown) => this.sock.reportError(error));
     }
     const bundle = content?.messageHistoryBundle;
     if (bundle && !message.key.fromMe) {
       this.locks
-        .run("group", () => this.syncGroup(message, bundle))
-        .catch((error) =>
+        .run("group", async () => this.syncGroup(message, bundle))
+        .catch((error: unknown) =>
           this.sock.logger?.warn(
             "[HISTORY] group bundle not read",
             message.key.id,
@@ -76,13 +76,11 @@ export class History {
       // `for await` or passing the batch itself on would hide its shape from the
       // AOT compiler, and slow down reading the history
       for (const batch of readHistory(data)) {
-        // eslint-disable-next-line no-await-in-loop
         await this.learn({
           lidPnMappings: batch.lidPnMappings,
           chats: batch.chats,
           nctSalt: batch.nctSalt,
         });
-        // eslint-disable-next-line no-await-in-loop
         await this.sock.messages.archive.add([
           ...batch.messages,
           ...batch.statuses,
@@ -101,7 +99,6 @@ export class History {
           callLogs: batch.callLogs,
           isLast: batch.isLast,
         });
-        // eslint-disable-next-line no-await-in-loop
         await setImmediate();
       }
     }
@@ -111,7 +108,9 @@ export class History {
   private async learn({ lidPnMappings, chats, nctSalt }: HistoryEssentials) {
     await this.sock.lidMapping.learnMany(lidPnMappings, "history-sync-chunk");
     try {
-      if (nctSalt?.length) await this.sock.tcTokens.storeNctSalt(nctSalt);
+      if (nctSalt?.length) {
+        await this.sock.tcTokens.storeNctSalt(nctSalt);
+      }
       await this.sock.tcTokens.storeFromHistory(chats);
     } catch (error) {
       this.sock.logger?.warn(
@@ -123,7 +122,9 @@ export class History {
 
   private sendReceipt(id: string) {
     const { me } = this.sock.auth.creds;
-    if (!me) return;
+    if (!me) {
+      return;
+    }
     try {
       this.sock.sendNode({
         tag: "receipt",
@@ -167,8 +168,12 @@ export class History {
 
   private remember(bundleKey: string) {
     this.bundles.add(bundleKey);
-    if (this.bundles.size <= MAX_REMEMBERED_BUNDLES) return;
+    if (this.bundles.size <= MAX_REMEMBERED_BUNDLES) {
+      return;
+    }
     const oldest = this.bundles.values().next();
-    if (!oldest.done) this.bundles.delete(oldest.value);
+    if (!oldest.done) {
+      this.bundles.delete(oldest.value);
+    }
   }
 }

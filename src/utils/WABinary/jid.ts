@@ -27,7 +27,9 @@ const parseDevice = (jid: string, start: number, at: number) => {
 
 export const jidDecode = (jid: string | undefined): DecodedJid | undefined => {
   const at = jid?.indexOf("@") ?? -1;
-  if (!jid || at < 0) return undefined;
+  if (!jid || at < 0) {
+    return undefined;
+  }
   const colon = jid.indexOf(":");
   const hasDevice = colon >= 0 && colon < at;
   return {
@@ -36,17 +38,10 @@ export const jidDecode = (jid: string | undefined): DecodedJid | undefined => {
     device: hasDevice ? parseDevice(jid, colon + 1, at) : 0,
   };
 };
-type server =
-  | "c.us"
-  | "h.us"
-  | "h.lid"
-  | "lid"
-  | "g.us"
-  | "broadcast"
-  | "bot"
-  | "newsletter"
-  | string;
-export const decodeServer = (server: string | undefined): server => {
+
+export const decodeServer = (
+  server: string | undefined,
+): string | undefined => {
   switch (server) {
     case S_WHATSAPP_NET:
       return "c.us";
@@ -64,8 +59,9 @@ export const decodeServer = (server: string | undefined): server => {
       return "newsletter";
     case BOT_SERVER:
       return "bot";
+    case undefined:
     default:
-      return server as server;
+      return server;
   }
 };
 
@@ -77,13 +73,17 @@ export const jidNormalizedUser = (jid: string) => {
     return jid;
   }
   const decoded = jidDecode(jid);
-  if (!decoded) return jid;
+  if (!decoded) {
+    return jid;
+  }
   const server = decoded.server === "c.us" ? S_WHATSAPP_NET : decoded.server;
   return jidEncode(decoded.user, server);
 };
 
 const hasServer = (jid: string | undefined, server: string) => {
-  if (!jid?.endsWith(server)) return false;
+  if (!jid?.endsWith(server)) {
+    return false;
+  }
   const at = jid.length - server.length - 1;
   return at >= 0 && jid.indexOf("@") === at;
 };

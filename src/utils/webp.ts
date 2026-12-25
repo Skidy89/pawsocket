@@ -62,15 +62,21 @@ export const isWebp = (data: Uint8Array) => {
 };
 
 const readChunks = (webp: Uint8Array): Chunk[] => {
-  if (!isWebp(webp)) throw new Error("Not a WebP");
+  if (!isWebp(webp)) {
+    throw new Error("Not a WebP");
+  }
   const bytes = asBuffer(webp);
   const end = CHUNK_HEADER_BYTES + bytes.readUInt32LE(4);
-  if (end > bytes.length) throw new Error("The WebP is cut off");
+  if (end > bytes.length) {
+    throw new Error("The WebP is cut off");
+  }
   const chunks: Chunk[] = [];
   for (let at = RIFF_HEADER_BYTES; at + CHUNK_HEADER_BYTES <= end;) {
     const size = bytes.readUInt32LE(at + 4);
     const start = at + CHUNK_HEADER_BYTES;
-    if (start + size > end) throw new Error("The WebP is cut off");
+    if (start + size > end) {
+      throw new Error("The WebP is cut off");
+    }
     chunks.push({
       id: bytes.toString("latin1", at, at + 4),
       data: bytes.subarray(start, start + size),
@@ -87,7 +93,9 @@ const writeChunks = (chunks: readonly Chunk[]) => {
     header.write(id, "latin1");
     header.writeUInt32LE(data.length, 4);
     parts.push(header, data);
-    if (data.length % 2) parts.push(Buffer.alloc(1));
+    if (data.length % 2) {
+      parts.push(Buffer.alloc(1));
+    }
   }
   const webp = Buffer.concat(parts);
   webp.writeUInt32LE(webp.length - CHUNK_HEADER_BYTES, 4);
@@ -109,9 +117,13 @@ const extendedHeader = (chunks: readonly Chunk[]): Buffer => {
     const bits = first.data.readUInt32LE(1);
     width = (bits & 0x3fff) + 1;
     height = ((bits >>> 14) & 0x3fff) + 1;
-    if ((bits >>> 28) & 1) flags = HAS_ALPHA;
+    if ((bits >>> 28) & 1) {
+      flags = HAS_ALPHA;
+    }
   }
-  if (!width || !height) throw new Error("The WebP has no readable size");
+  if (!width || !height) {
+    throw new Error("The WebP has no readable size");
+  }
   const header = Buffer.alloc(VP8X_BYTES);
   header.writeUInt8(flags);
   header.writeUIntLE(width - 1, 4, 3);
@@ -130,7 +142,9 @@ export const webpInfo = (webp: Uint8Array): WebpInfo => {
 
 const parseExif = (exif: Buffer): StickerMetadata => {
   const end = exif.lastIndexOf("}");
-  if (end < 0) return {};
+  if (end < 0) {
+    return {};
+  }
   const start = exif.lastIndexOf(0, end) + 1;
   try {
     const parsed: unknown = JSON.parse(exif.toString("utf8", start, end + 1));

@@ -70,14 +70,16 @@ const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest();
 const fileNameOf = (hash: Buffer, extension: string) =>
   `${hash.toString("base64").replaceAll("/", "-")}.${extension}`;
 
-const transform = async (image: Buffer, side: number) => {
+export const transform = async (image: Buffer, side: number) => {
   // only who sends something that isn't a WebP needs it
   const { Transformer } = await import("@napi-rs/image");
   return new Transformer(image).resize(side, side);
 };
 
 const toWebp = async (image: Buffer) => {
-  if (isWebp(image)) return image;
+  if (isWebp(image)) {
+    return image;
+  }
   const [quality, lower] = QUALITIES;
   const webp = await (await transform(image, STICKER_SIDE)).webp(quality);
   return webp.length <= MAX_STICKER_BYTES
@@ -118,11 +120,17 @@ const loadSticker = async (
     ...Object.entries(pack),
     ...Object.entries(rest.metadata ?? {}),
   ]);
-  if (emojis) given.set("emojis", emojis);
-  if (accessibilityLabel) given.set("accessibility-text", accessibilityLabel);
+  if (emojis) {
+    given.set("emojis", emojis);
+  }
+  if (accessibilityLabel) {
+    given.set("accessibility-text", accessibilityLabel);
+  }
 
   if (isLottie) {
-    if (rest.sound) throw new Error("A Lottie sticker cannot have a sound");
+    if (rest.sound) {
+      throw new Error("A Lottie sticker cannot have a sound");
+    }
     return {
       data: await readMedia(media, MAX_STICKER_BYTES),
       mimetype: LOTTIE_MIMETYPE,
@@ -143,7 +151,9 @@ const loadSticker = async (
   // also when there is no sound: the file may name the one it used to have
   const hash = sound?.hash.toString("base64");
   const has = readStickerMetadata(webp)["sound-sha256"];
-  if (hash !== has) given.set("sound-sha256", hash);
+  if (hash !== has) {
+    given.set("sound-sha256", hash);
+  }
 
   const data = given.size
     ? withStickerMetadata(webp, Object.fromEntries(given))
@@ -232,11 +242,13 @@ export const buildSticker = async (
       audioMessage,
     },
   };
-  if (audioMessage) return { audioStickerMessage: { message } };
+  if (audioMessage) {
+    return { audioStickerMessage: { message } };
+  }
   return sticker.isLottie ? { lottieStickerMessage: { message } } : message;
 };
 
-const loadPackStickers = (
+const loadPackStickers = async (
   stickers: readonly PackSticker[],
   pack: StickerMetadata,
 ) =>
@@ -279,10 +291,14 @@ export const buildStickerPack = async (
   for (const sticker of loaded) {
     const { data, sound, metadata, isLottie, isAnimated, mimetype } = sticker;
     const fileName = fileNameOf(sha256(data), isLottie ? "was" : "webp");
-    if (files.has(fileName)) continue;
+    if (files.has(fileName)) {
+      continue;
+    }
     files.set(fileName, data);
     const soundName = sound && fileNameOf(sound.hash, sound.extension);
-    if (sound && soundName) files.set(soundName, sound.data);
+    if (sound && soundName) {
+      files.set(soundName, sound.data);
+    }
     stickers.push({
       fileName,
       isAnimated,
@@ -303,7 +319,7 @@ export const buildStickerPack = async (
     toWebp(cover),
     pack.thumbnail ??
       transform(cover, THUMBNAIL_SIDE)
-        .then((image) => image.jpeg())
+        .then(async (image) => image.jpeg())
         .then((jpeg) => ({
           media: jpeg,
           width: THUMBNAIL_SIDE,

@@ -34,12 +34,18 @@ export const propertyName = (node: MemberExpression) =>
 
 /** the module named by a call such as `o("WAWap")` */
 export const importedModule = (node: Argument | MemberExpression["object"]) => {
-  if (node.type !== "CallExpression" || node.arguments.length !== 1) return;
+  if (node.type !== "CallExpression" || node.arguments.length !== 1) {
+    return undefined;
+  }
   const { callee } = node;
   const [name] = node.arguments;
-  if (callee.type !== "Identifier" || name?.type !== "Literal") return;
+  if (callee.type !== "Identifier" || name?.type !== "Literal") {
+    return undefined;
+  }
   // `o` and `r` are the module loaders in every module's factory
-  if (callee.name !== "o" && callee.name !== "r") return;
+  if (callee.name !== "o" && callee.name !== "r") {
+    return undefined;
+  }
   return typeof name.value === "string" ? name.value : undefined;
 };
 
@@ -50,7 +56,7 @@ export const stringLiteral = (node: Argument | undefined) =>
 
 /** reads `__d(name, dependencies, function (t, n, r, o, a, i, l) {…}, flags)` */
 export const readModule = (name: string, source: string): Module => {
-  const module: Module = {
+  const parsed: Module = {
     name,
     functions: new Map(),
     objects: new Map(),
@@ -78,7 +84,7 @@ export const readModule = (name: string, source: string): Module => {
       node.left.type === "MemberExpression" &&
       node.right.type === "Identifier"
     ) {
-      module.exports.set(propertyName(node.left) ?? "", node.right.name);
+      parsed.exports.set(propertyName(node.left) ?? "", node.right.name);
     } else if (node.type !== "Literal") {
       throw new Error(`unexpected ${node.type} at the top level`);
     }
@@ -86,11 +92,11 @@ export const readModule = (name: string, source: string): Module => {
 
   for (const item of factory.body.body) {
     if (item.type === "FunctionDeclaration") {
-      module.functions.set(item.id.name, item);
+      parsed.functions.set(item.id.name, item);
     } else if (item.type === "VariableDeclaration") {
       for (const { id, init } of item.declarations) {
         if (id.type === "Identifier" && init?.type === "ObjectExpression") {
-          module.objects.set(id.name, init);
+          parsed.objects.set(id.name, init);
         }
       }
     } else if (item.type === "ExpressionStatement") {
@@ -99,7 +105,7 @@ export const readModule = (name: string, source: string): Module => {
       throw new Error(`unexpected ${item.type} at the top level`);
     }
   }
-  return module;
+  return parsed;
 };
 
 /** loads modules once each, and adds the module's name to any error */
@@ -110,12 +116,16 @@ export class Modules {
 
   get(name: string): Module {
     const known = this.loaded.get(name);
-    if (known) return known;
+    if (known) {
+      return known;
+    }
     const source = this.load(name);
-    if (source === undefined) throw new Error(`missing module ${name}`);
-    const module = within(name, () => readModule(name, source));
-    this.loaded.set(name, module);
-    return module;
+    if (source === undefined) {
+      throw new Error(`missing module ${name}`);
+    }
+    const parsed = within(name, () => readModule(name, source));
+    this.loaded.set(name, parsed);
+    return parsed;
   }
 
   /**
@@ -124,35 +134,47 @@ export class Modules {
    * those can name enums that have changed since.
    */
   enumValues(moduleName: string, exportName: string): string[] | null {
-    const module = this.get(moduleName);
-    const local = module.exports.get(exportName);
-    if (local === undefined) return null;
-    const object = module.objects.get(local);
-    if (!object) throw new Error(`no enum ${exportName} in ${moduleName}`);
+    const parsed = this.get(moduleName);
+    const local = parsed.exports.get(exportName);
+    if (local === undefined) {
+      return null;
+    }
+    const object = parsed.objects.get(local);
+    if (!object) {
+      throw new Error(`no enum ${exportName} in ${moduleName}`);
+    }
     return object.properties.map((property) => {
       if (property.type === "Property" && !property.computed) {
-        if (property.key.type === "Identifier") return property.key.name;
-        if (property.key.type === "Literal") return String(property.key.value);
+        if (property.key.type === "Identifier") {
+          return property.key.name;
+        }
+        if (property.key.type === "Literal") {
+          return String(property.key.value);
+        }
       }
       throw new Error(`unexpected key in ${moduleName}.${exportName}`);
     });
   }
 
   /** the exported function whose name is `prefix` plus the end of the module's name */
-  entryPoint(module: Module, prefix: string) {
-    const names = [...module.exports.keys()].filter(
+  entryPoint(parsed: Module, prefix: string) {
+    const names = [...parsed.exports.keys()].filter(
       (name) =>
         name.startsWith(prefix) &&
-        module.name.endsWith(name.slice(prefix.length)),
+        parsed.name.endsWith(name.slice(prefix.length)),
     );
     const name = names.sort((a, b) => b.length - a.length)[0];
-    if (!name) throw new Error(`no ${prefix}* function in ${module.name}`);
+    if (!name) {
+      throw new Error(`no ${prefix}* function in ${parsed.name}`);
+    }
     return name;
   }
 
-  function(module: Module, exportName: string): FunctionDeclaration {
-    const local = module.functions.get(module.exports.get(exportName) ?? "");
-    if (!local) throw new Error(`no function ${exportName} in ${module.name}`);
+  function(parsed: Module, exportName: string): FunctionDeclaration {
+    const local = parsed.functions.get(parsed.exports.get(exportName) ?? "");
+    if (!local) {
+      throw new Error(`no function ${exportName} in ${parsed.name}`);
+    }
     return local;
   }
 }

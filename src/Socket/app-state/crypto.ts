@@ -9,9 +9,9 @@ const MAC_LENGTH = 32;
 const IV_LENGTH = 16;
 export const EMPTY_HASH = Buffer.alloc(128);
 
-const { SET, REMOVE } = proto.SyncdMutation_SyncdOperation;
-
-export type Operation = typeof SET | typeof REMOVE;
+export type Operation =
+  | proto.SyncdMutation_SyncdOperation.SET
+  | proto.SyncdMutation_SyncdOperation.REMOVE;
 
 /** what one app state key is expanded to */
 export interface AppStateKey {

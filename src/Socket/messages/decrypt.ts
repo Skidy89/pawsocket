@@ -52,14 +52,19 @@ export interface ReceivedMessage {
 }
 
 export const batchKey = ({ node, source }: ReceivedMessage) => {
-  if (isGroupRootKeyStanza(node)) return undefined;
+  if (isGroupRootKeyStanza(node)) {
+    return undefined;
+  }
   const [enc, ...others] = getChildren(node, "enc");
-  if (!enc || others.length || !getBinaryContent(enc)) return undefined;
+  if (!enc || others.length || !getBinaryContent(enc)) {
+    return undefined;
+  }
   switch (enc.attrs["type"]) {
     case "msg":
       return `msg ${source.sender}`;
     case "skmsg":
       return `skmsg ${source.from} ${source.sender}`;
+    case undefined:
     default:
       return undefined;
   }
@@ -87,7 +92,9 @@ export class MessageDecryptor {
     for (const [index, enc] of encs.entries()) {
       const type = enc.attrs["type"];
       const ciphertext = getBinaryContent(enc);
-      if (!ciphertext || (type !== "msmsg" && !isEncType(type))) continue;
+      if (!ciphertext || (type !== "msmsg" && !isEncType(type))) {
+        continue;
+      }
       const part: GroupRootKeyPart | undefined = !isRootKey
         ? undefined
         : encs.length === 2 && index === 0
@@ -99,9 +106,14 @@ export class MessageDecryptor {
             ? this.mismatch(source, "bot")
             : await this.decryptBot(node, ciphertext, source)
           : await this.decryptEnc(enc, type, ciphertext, source, part);
-      if (result.status === "mismatch") return result;
-      if (result.status !== "decrypted") failure = result;
-      else if (type === "skmsg" || !hasGroupContent) content = result;
+      if (result.status === "mismatch") {
+        return result;
+      }
+      if (result.status !== "decrypted") {
+        failure = result;
+      } else if (type === "skmsg" || !hasGroupContent) {
+        content = result;
+      }
     }
     return content ?? failure ?? { status: "unsupported" };
   }
@@ -112,7 +124,9 @@ export class MessageDecryptor {
     const items = messages.map(({ node, source }) => {
       const enc = getChild(node, "enc");
       const ciphertext = getBinaryContent(enc);
-      if (!enc || !ciphertext) throw new Error(`Message ${source.id} is empty`);
+      if (!enc || !ciphertext) {
+        throw new Error(`Message ${source.id} is empty`);
+      }
       return { enc, ciphertext, source };
     });
     const type = items[0]?.enc.attrs["type"] === "skmsg" ? "skmsg" : "msg";
@@ -134,7 +148,9 @@ export class MessageDecryptor {
     return Promise.all(
       items.map(async ({ enc, source }, index) => {
         const { plaintext, error } = decrypted[index] ?? {};
-        if (plaintext) return this.parseContent(plaintext, type, source);
+        if (plaintext) {
+          return this.parseContent(plaintext, type, source);
+        }
         return error instanceof DecryptError
           ? this.toFailure(error, enc, source)
           : (error ?? new Error(`Message ${source.id} was not decrypted`));
@@ -180,7 +196,9 @@ export class MessageDecryptor {
           ? await this.sock.senderKeys.decrypt(from, sender, ciphertext)
           : await this.sock.sessions.decrypt(sender, type, ciphertext);
     } catch (error) {
-      if (!(error instanceof DecryptError)) throw error;
+      if (!(error instanceof DecryptError)) {
+        throw error;
+      }
       return this.toFailure(error, enc, source);
     }
     return this.parseContent(plaintext, type, source, part);
@@ -235,7 +253,9 @@ export class MessageDecryptor {
         isDirect: type !== "skmsg",
       });
     // its sender key is only taken once the payload is known to match the tag
-    if (!fits) return this.mismatch(source, `${type} payload`);
+    if (!fits) {
+      return this.mismatch(source, `${type} payload`);
+    }
     await this.storeSenderKey(message, source);
     return { status: "decrypted", message };
   }
@@ -247,7 +267,9 @@ export class MessageDecryptor {
     const group = senderKeyDistributionMessage?.groupId;
     const key =
       senderKeyDistributionMessage?.axolotlSenderKeyDistributionMessage;
-    if (!group || !key?.length) return;
+    if (!group || !key?.length) {
+      return;
+    }
     try {
       await this.sock.senderKeys.store(group, sender, key);
     } catch (error) {

@@ -11,7 +11,9 @@ export class LidLookup {
   constructor(private readonly sock: Socket) {}
 
   schedule(pn: string) {
-    if (this.sock.state !== "open" || this.asked.has(pn)) return;
+    if (this.sock.state !== "open" || this.asked.has(pn)) {
+      return;
+    }
     this.asked.add(pn);
     this.waiting.add(pn);
     this.timer ??= setTimeout(() => {
@@ -20,7 +22,7 @@ export class LidLookup {
       this.timer = undefined;
       this.sock.usync
         .getLids(pns)
-        .catch((error) =>
+        .catch((error: unknown) =>
           this.sock.logger?.warn(
             "[USYNC] lookup failed",
             toError(error).message,

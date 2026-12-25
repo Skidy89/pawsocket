@@ -16,6 +16,7 @@ export type * from "./interactive-types";
 export * from "./interactive-utils";
 export * from "./key-holders";
 export * from "./kind";
+export * from "./me";
 export * from "./media-conn";
 export * from "./message-content";
 export * from "./offline";

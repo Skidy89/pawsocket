@@ -9,6 +9,7 @@ export * from "./messages";
 export * from "./nodes";
 export * from "./notifications";
 export * from "./presence";
+export * from "./props";
 export * from "./queries";
 export * from "./saved-cache";
 export * from "./signal";

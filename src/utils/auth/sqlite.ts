@@ -30,9 +30,13 @@ export const makeSqliteAuthState = (file: string): AuthState => {
   const db = new Database(file, { create: true });
   try {
     const state = openAuthState(db, () => {
-      if (key) inUse.delete(key);
+      if (key) {
+        inUse.delete(key);
+      }
     });
-    if (key) inUse.add(key);
+    if (key) {
+      inUse.add(key);
+    }
     return state;
   } catch (error) {
     db.close();
@@ -74,27 +78,36 @@ const openAuthState = (db: Database, onClosed: () => void): AuthState => {
 
   const stored = readCreds.get("creds");
   const creds = stored ? decodeCreds(stored.value) : initAuthCreds();
-  if (!stored) writeCreds.run("creds", encodeCreds(creds));
+  if (!stored) {
+    writeCreds.run("creds", encodeCreds(creds));
+  }
 
   const setBucket = <T extends SignalKeyType>(
     type: T,
-    entries: Record<string, SignalKeyTypes[T] | null> | undefined,
+    entries: Record<string, SignalKeyTypes[T] | null | undefined> | undefined,
   ) => {
     for (const [id, value] of Object.entries(entries ?? {})) {
-      if (value === null || value === undefined) deleteKey.run(type, id);
-      else writeKey.run(type, id, keyCodecs[type].encode(value));
+      if (value === null || value === undefined) {
+        deleteKey.run(type, id);
+      } else {
+        writeKey.run(type, id, keyCodecs[type].encode(value));
+      }
     }
   };
   const setKeys = db.transaction((data: SignalKeyData) => {
     for (const [type, entries] of Object.entries(data)) {
-      if (!isSignalKeyType(type)) throw new Error(`Unknown key type "${type}"`);
+      if (!isSignalKeyType(type)) {
+        throw new Error(`Unknown key type "${type}"`);
+      }
       setBucket(type, entries);
     }
   });
 
   let closed = false;
   const ensureOpen = () => {
-    if (closed) throw new Error("SQLite auth store is closed");
+    if (closed) {
+      throw new Error("SQLite auth store is closed");
+    }
   };
 
   return {
@@ -106,12 +119,17 @@ const openAuthState = (db: Database, onClosed: () => void): AuthState => {
         const read = () => {
           for (const id of ids) {
             const row = readKey.get(type, id);
-            if (row) out.set(id, keyCodecs[type].decode(row.value));
+            if (row) {
+              out.set(id, keyCodecs[type].decode(row.value));
+            }
           }
         };
         // outside a transaction, SQLite locks the file again for every read
-        if (ids.length >= MIN_TRANSACTION_READS) db.transaction(read)();
-        else read();
+        if (ids.length >= MIN_TRANSACTION_READS) {
+          db.transaction(read)();
+        } else {
+          read();
+        }
         return out;
       },
       async set(data) {
@@ -124,7 +142,9 @@ const openAuthState = (db: Database, onClosed: () => void): AuthState => {
       writeCreds.run("creds", encodeCreds(creds));
     },
     async close() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       db.close();
       onClosed();

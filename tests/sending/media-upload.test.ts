@@ -27,13 +27,18 @@ const oldTemp = TEMP_VARIABLES.map((name) => process.env[name]);
 let temp = "";
 beforeAll(async () => {
   temp = await mkdtemp(path.join(import.meta.dir, "temp-"));
-  for (const name of TEMP_VARIABLES) process.env[name] = temp;
+  for (const name of TEMP_VARIABLES) {
+    process.env[name] = temp;
+  }
 });
 afterAll(async () => {
   for (const [index, name] of TEMP_VARIABLES.entries()) {
     const value = oldTemp[index];
-    if (value === undefined) delete process.env[name];
-    else process.env[name] = value;
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
   }
   await rm(temp, { recursive: true, force: true });
 });
@@ -62,7 +67,9 @@ interface Upload {
 
 const restores: (() => void)[] = [];
 afterEach(() => {
-  for (const restore of restores.splice(0)) restore();
+  for (const restore of restores.splice(0)) {
+    restore();
+  }
 });
 
 const setup = (statuses: (number | "offline")[] = []) => {
@@ -91,7 +98,9 @@ const setup = (statuses: (number | "offline")[] = []) => {
     const url = new URL(String(input));
     uploads.push({ url, body });
     const status = statuses.shift() ?? 200;
-    if (status === "offline") throw new Error("offline");
+    if (status === "offline") {
+      throw new Error("offline");
+    }
     const directPath = `/v/${url.pathname.split("/")[2]}`;
     return Response.json(
       { url: `https://mmg${directPath}`, direct_path: directPath },
@@ -101,12 +110,7 @@ const setup = (statuses: (number | "offline")[] = []) => {
   const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
     fake as unknown as typeof fetch,
   );
-  const timers = spyOn(globalThis, "setTimeout").mockImplementation(((
-    run: () => void,
-  ) => {
-    queueMicrotask(run);
-    return 0;
-  }) as unknown as typeof setTimeout);
+  const timers = spyOn(Bun, "sleep").mockResolvedValue(undefined);
   restores.push(
     () => fetchSpy.mockRestore(),
     () => timers.mockRestore(),
@@ -187,11 +191,11 @@ describe("sending media", () => {
       "document",
     ],
   ];
-  test.each(cases)("%s", async (name, content, field, path, type) => {
+  test.each(cases)("%s", async (name, content, field, folder, type) => {
     const { uploads, send } = setup();
     const message = await send(content);
     const media = new Map(Object.entries(message)).get(field);
-    expect(uploads[0]!.url.pathname).toStartWith(`/mms/${path}/`);
+    expect(uploads[0]!.url.pathname).toStartWith(`/mms/${folder}/`);
     expect(decryptMedia(uploads[0]!.body, media, type).toString()).toBe("a");
     expect(kindOf(message)).toMatchObject({ type: "media", mediaType: name });
   });
@@ -268,7 +272,9 @@ describe("when an upload fails", () => {
       "main-2",
       "last",
     ]);
-    for (const { body } of uploads) expect(body).toEqual(uploads[0]!.body);
+    for (const { body } of uploads) {
+      expect(body).toEqual(uploads[0]!.body);
+    }
   });
 
   test("asks for another token if it was refused", async () => {

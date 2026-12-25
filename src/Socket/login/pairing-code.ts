@@ -49,12 +49,16 @@ export class PairingCode {
   constructor(private readonly sock: Socket) {}
 
   async request(jid: string, customCode?: string): Promise<string> {
-    if (this.sock.auth.creds.me) throw new Error("Already paired");
+    if (this.sock.auth.creds.me) {
+      throw new Error("Already paired");
+    }
     if (customCode !== undefined && customCode.length !== CODE_LENGTH) {
       throw new Error(`A pairing code has ${CODE_LENGTH} characters`);
     }
     const found = await this.sock.findJid(jid);
-    if (!found?.jid) throw new Error("Invalid jid for pairing");
+    if (!found?.jid) {
+      throw new Error("Invalid jid for pairing");
+    }
     const phone = jidNormalizedUser(found.jid);
     const code = customCode ?? toCrockford(randomBytes(5));
     const ephemeral = Curve.generateKeyPair();
@@ -68,7 +72,9 @@ export class PairingCode {
       getChild(reply, "link_code_companion_reg"),
       "link_code_pairing_ref",
     );
-    if (!ref) throw new Error("Missing pairing ref in response");
+    if (!ref) {
+      throw new Error("Missing pairing ref in response");
+    }
 
     this.sock.pairing.stop();
     await this.sock.updateCreds({
@@ -88,9 +94,13 @@ export class PairingCode {
   resume(): boolean {
     this.stop();
     const { requestedAt } = this.sock.auth.creds.pairing;
-    if (requestedAt === undefined) return false;
+    if (requestedAt === undefined) {
+      return false;
+    }
     const left = requestedAt + CODE_TTL_MS - Date.now();
-    if (left <= 0) return false;
+    if (left <= 0) {
+      return false;
+    }
     this.expiry = setTimeout(
       () => this.sock.abandonPairing(4408, "Pairing code expired"),
       left,

@@ -59,7 +59,9 @@ interface Run {
 }
 
 const errorOf = (name: AppStateCollection, node: BinaryNode) => {
-  if (node.attrs["type"] !== "error") return undefined;
+  if (node.attrs["type"] !== "error") {
+    return undefined;
+  }
   const { code, text } = getChild(node, "error")?.attrs ?? {};
   return new AppStateServerError(name, Number(code) || 0, text);
 };
@@ -68,17 +70,21 @@ const patchesOf = (node: BinaryNode) =>
   getChildren(getChild(node, "patches"), "patch")
     .map((child) => {
       const bytes = getBinaryContent(child);
-      if (!bytes) throw new AppStateError("App state patch without content");
+      if (!bytes) {
+        throw new AppStateError("App state patch without content");
+      }
       const patch = proto.SyncdPatch.decode(bytes);
       return { patch, version: longToNumber(patch.version?.version) };
     })
-    .sort((a, b) => a.version - b.version);
+    .toSorted((a, b) => a.version - b.version);
 
 /** leaves out what was removed only to be set again with another key */
 const withoutMoves = (mutations: readonly EncryptedMutation[]) => {
   const set = new Set<string>();
   for (const { operation, index } of mutations) {
-    if (operation !== REMOVE) set.add(JSON.stringify(index));
+    if (operation !== REMOVE) {
+      set.add(JSON.stringify(index));
+    }
   }
   return mutations.filter(
     ({ operation, index }) =>
@@ -117,7 +123,9 @@ export class AppStateSync {
     }
     // a phone that just linked us is about to share them
     clearTimeout(this.keyTimer);
-    if (this.sock.state !== "open") return;
+    if (this.sock.state !== "open") {
+      return;
+    }
     this.keyTimer = setTimeout(
       () => this.schedule(APP_STATE_COLLECTIONS),
       KEY_SHARE_WAIT_MS,
@@ -132,13 +140,15 @@ export class AppStateSync {
   }
 
   /** resolves once these are up to date, or rejects with the first that failed */
-  sync(names: readonly AppStateCollection[] = APP_STATE_COLLECTIONS) {
-    return this.locks.run("sync", () => this.runOrThrow(names, new Map()));
+  async sync(names: readonly AppStateCollection[] = APP_STATE_COLLECTIONS) {
+    return this.locks.run("sync", async () =>
+      this.runOrThrow(names, new Map()),
+    );
   }
 
   /** resolves once the server has taken the changes */
-  push(changes: Changes) {
-    return this.locks.run("sync", () =>
+  async push(changes: Changes) {
+    return this.locks.run("sync", async () =>
       this.runOrThrow([...changes.keys()], changes),
     );
   }
@@ -149,7 +159,9 @@ export class AppStateSync {
     index: readonly string[],
   ): Promise<proto.SyncActionValue | undefined> {
     const current = await this.store.version(name);
-    if (!current) return undefined;
+    if (!current) {
+      return undefined;
+    }
     const keys = await this.store.allKeys();
     const found = await findEntry(this.store, name, current, keys, index);
     return (
@@ -162,10 +174,13 @@ export class AppStateSync {
   async announced(collections: readonly { name: string; version: number }[]) {
     const behind: AppStateCollection[] = [];
     for (const { name, version } of collections) {
-      if (!isAppStateCollection(name)) continue;
-      // eslint-disable-next-line no-await-in-loop
+      if (!isAppStateCollection(name)) {
+        continue;
+      }
       const current = await this.store.version(name);
-      if (current && current.version >= version) continue;
+      if (current && current.version >= version) {
+        continue;
+      }
       behind.push(name);
     }
     this.schedule(behind);
@@ -174,20 +189,24 @@ export class AppStateSync {
   /** takes the keys our phone shares, and answers our other devices who ask for them */
   async receive({ key, message }: IncomingMessage) {
     const protocol = normalizeMessageContent(message)?.protocolMessage;
-    if (!protocol || !key.fromMe) return;
+    if (!protocol || !key.fromMe) {
+      return;
+    }
     if (protocol.type === APP_STATE_SYNC_KEY_SHARE) {
       await this.addKeys(protocol.appStateSyncKeyShare?.keys ?? []);
     } else if (protocol.type === APP_STATE_SYNC_KEY_REQUEST) {
-      void this.shareKeys(
+      this.shareKeys(
         key.senderJid,
         protocol.appStateSyncKeyRequest?.keyIds ?? [],
-      );
+      ).catch((error: unknown) => this.sock.reportError(error));
     }
   }
 
   private async addKeys(keys: readonly proto.Message_AppStateSyncKey[]) {
     const added = await this.store.addKeys(keys);
-    if (!added) return;
+    if (!added) {
+      return;
+    }
     this.sock.logger?.log("[APP-STATE] got", added, "keys");
     clearTimeout(this.keyTimer);
     const { length } = await this.store.keyIds();
@@ -202,7 +221,9 @@ export class AppStateSync {
       const ids = asked.flatMap(({ keyId }) =>
         keyId?.length ? [keyId.toString("hex")] : [],
       );
-      if (!ids.length) return;
+      if (!ids.length) {
+        return;
+      }
       const found = await this.store.readKeys(ids);
       await this.sock.sending.sendPeer([device], {
         protocolMessage: {
@@ -227,8 +248,12 @@ export class AppStateSync {
 
   private async requestKeys({ keyIds }: MissingAppStateKeyError) {
     const missing = keyIds.filter((id) => !this.requested.has(id));
-    if (!missing.length) return;
-    for (const id of missing) this.requested.add(id);
+    if (!missing.length) {
+      return;
+    }
+    for (const id of missing) {
+      this.requested.add(id);
+    }
     const { sending } = this.sock;
     try {
       await sending.sendPeer(await sending.ownDevices(), {
@@ -240,7 +265,9 @@ export class AppStateSync {
         },
       });
     } catch (error) {
-      for (const id of missing) this.requested.delete(id);
+      for (const id of missing) {
+        this.requested.delete(id);
+      }
       this.sock.logger?.warn(
         "[APP-STATE] keys not asked for",
         toError(error).message,
@@ -251,17 +278,23 @@ export class AppStateSync {
   /** syncs in the background; what is asked for before it starts goes along */
   private schedule(names: readonly AppStateCollection[]) {
     const isScheduled = this.queued.size > 0;
-    for (const name of names) this.queued.add(name);
-    if (isScheduled || !this.queued.size) return;
+    for (const name of names) {
+      this.queued.add(name);
+    }
+    if (isScheduled || !this.queued.size) {
+      return;
+    }
     this.locks
       .run("sync", async () => {
         const queued = [...this.queued];
         this.queued.clear();
         // once closed, logging in again syncs everything
-        if (this.sock.state !== "open") return;
+        if (this.sock.state !== "open") {
+          return;
+        }
         this.handleFailures(await this.run(queued, new Map()));
       })
-      .catch((error) => this.sock.reportError(error));
+      .catch((error: unknown) => this.sock.reportError(error));
   }
 
   private handleFailures(failed: ReadonlyMap<AppStateCollection, Error>) {
@@ -272,12 +305,21 @@ export class AppStateSync {
     const retryable: AppStateCollection[] = [];
     for (const [name, error] of failed) {
       this.sock.logger?.warn("[APP-STATE]", name, error.message);
-      if (error instanceof MissingAppStateKeyError) continue;
-      if (error instanceof AppStateServerError && error.isFatal) continue;
-      if (error instanceof AppStateError) this.sock.reportError(error);
-      else retryable.push(name);
+      if (error instanceof MissingAppStateKeyError) {
+        continue;
+      }
+      if (error instanceof AppStateServerError && error.isFatal) {
+        continue;
+      }
+      if (error instanceof AppStateError) {
+        this.sock.reportError(error);
+      } else {
+        retryable.push(name);
+      }
     }
-    if (!retryable.length || this.sock.state !== "open") return;
+    if (!retryable.length || this.sock.state !== "open") {
+      return;
+    }
     clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(
       () => this.schedule(retryable),
@@ -290,7 +332,9 @@ export class AppStateSync {
     pending: Changes,
   ) {
     const failed = await this.run(names, pending);
-    for (const error of failed.values()) throw error;
+    for (const error of failed.values()) {
+      throw error;
+    }
   }
 
   /** asks for the collections until there is no more; resolves with those that failed */
@@ -303,7 +347,6 @@ export class AppStateSync {
     };
     for (let round = 0; round < MAX_ROUNDS && run.left.size; round++) {
       // each round starts from what the one before stored
-      // eslint-disable-next-line no-await-in-loop
       await this.runOnce(run);
     }
     for (const name of run.left) {
@@ -316,20 +359,25 @@ export class AppStateSync {
     const uploads = new Map<AppStateCollection, OutgoingStep>();
     const nodes: BinaryNode[] = [];
     for (const name of run.left) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        const node = await this.buildRequest(name, run.pending, uploads);
-        if (node) nodes.push(node);
-        else run.left.delete(name);
-      } catch (error) {
-        this.fail(run, name, error);
+      const node = await this.buildRequest(name, run.pending, uploads).catch(
+        (error: unknown) => {
+          this.fail(run, name, error);
+          return undefined;
+        },
+      );
+      if (node) {
+        nodes.push(node);
+      } else {
+        run.left.delete(name);
       }
     }
-    if (!nodes.length) return;
+    if (!nodes.length) {
+      return;
+    }
 
     const answers = new Map<string | undefined, BinaryNode>();
-    try {
-      const response = await this.sock.query({
+    const response = await this.sock
+      .query({
         tag: "iq",
         attrs: {
           to: S_WHATSAPP_NET,
@@ -337,23 +385,30 @@ export class AppStateSync {
           xmlns: "w:sync:app:state",
         },
         content: [{ tag: "sync", attrs: {}, content: nodes }],
+      })
+      .catch((error: unknown) => {
+        for (const name of run.left) {
+          this.fail(run, name, error);
+        }
+        return undefined;
       });
-      for (const node of getChildren(getChild(response, "sync"))) {
-        answers.set(node.attrs["name"], node);
-      }
-    } catch (error) {
-      for (const name of run.left) this.fail(run, name, error);
+    if (!response) {
       return;
+    }
+    for (const node of getChildren(getChild(response, "sync"))) {
+      answers.set(node.attrs["name"], node);
     }
     for (const name of run.left) {
       try {
         const answer = answers.get(name);
-        if (!answer) throw new Error(`The server left out ${name}`);
-        // eslint-disable-next-line no-await-in-loop
+        if (!answer) {
+          throw new Error(`The server left out ${name}`);
+        }
         const isDone = await this.take(name, answer, run, uploads.get(name));
-        if (isDone) run.left.delete(name);
+        if (isDone) {
+          run.left.delete(name);
+        }
       } catch (error) {
-        // eslint-disable-next-line no-await-in-loop
         await this.recover(run, name, error);
       }
     }
@@ -368,17 +423,16 @@ export class AppStateSync {
   private async recover(run: Run, name: AppStateCollection, error: unknown) {
     if (error instanceof MissingAppStateKeyError) {
       this.blocked.add(name);
-      void this.requestKeys(error);
+      this.requestKeys(error).catch((requestError: unknown) =>
+        this.sock.reportError(requestError),
+      );
     } else if (error instanceof AppStateError && !run.restarted.has(name)) {
       this.sock.logger?.warn("[APP-STATE] starting over:", error.message);
       run.restarted.add(name);
-      try {
-        await this.store.forget(name);
-        return;
-      } catch (storeError) {
-        this.fail(run, name, storeError);
-        return;
-      }
+      await this.store
+        .forget(name)
+        .catch((storeError: unknown) => this.fail(run, name, storeError));
+      return;
     }
     this.fail(run, name, error);
   }
@@ -396,7 +450,9 @@ export class AppStateSync {
     if (current && changes) {
       const device = jidDecode(this.sock.auth.creds.me?.id)?.device ?? 0;
       const step = await buildPatch(this.store, name, current, changes, device);
-      if (!step) return undefined;
+      if (!step) {
+        return undefined;
+      }
       uploads.set(name, step);
       content = [{ tag: "patch", attrs: {}, content: step.patch }];
     }
@@ -420,7 +476,9 @@ export class AppStateSync {
     upload: OutgoingStep | undefined,
   ): Promise<boolean> {
     const error = errorOf(name, node);
-    if (error && error.code !== CONFLICT) throw error;
+    if (error && error.code !== CONFLICT) {
+      throw error;
+    }
     const hasMore = node.attrs["has_more_patches"] !== undefined;
     if (upload && !error) {
       await this.store.save(name, upload.version, upload.entries);
@@ -438,20 +496,24 @@ export class AppStateSync {
     }
     for (const { patch, version } of patchesOf(node)) {
       current ??= newVersion();
-      if (version <= current.version) continue;
+      if (version <= current.version) {
+        continue;
+      }
       // a patch starts from what the one before left
-      /* eslint-disable no-await-in-loop */
-      await this.readExternal(patch);
+      patch.mutations = await this.readMutations(patch);
       const step = await applyPatch(this.store, name, current, patch);
       await this.commit(name, step, false);
-      /* eslint-enable no-await-in-loop */
       current = step.version;
     }
     // without anything new, asking again would only give the same answer
     if (current === before) {
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       // it is empty, which we have to remember to be able to add to it
-      if (!current) await this.store.save(name, newVersion(), new Map());
+      if (!current) {
+        await this.store.save(name, newVersion(), new Map());
+      }
     }
     this.blocked.delete(name);
     return !hasMore && !run.pending.has(name);
@@ -459,20 +521,24 @@ export class AppStateSync {
 
   private async readSnapshot(node: BinaryNode) {
     const bytes = getBinaryContent(getChild(node, "snapshot"));
-    if (!bytes?.length) return undefined;
+    if (!bytes?.length) {
+      return undefined;
+    }
     return proto.SyncdSnapshot.decode(
       await this.download(proto.ExternalBlobReference.decode(bytes)),
     );
   }
 
   /** a patch with many changes has them in a file */
-  private async readExternal(patch: proto.SyncdPatch) {
-    if (!patch.externalMutations) return;
+  private async readMutations(patch: proto.SyncdPatch) {
+    if (!patch.externalMutations) {
+      return patch.mutations;
+    }
     const bytes = await this.download(patch.externalMutations);
-    patch.mutations = proto.SyncdMutations.decode(bytes).mutations;
+    return proto.SyncdMutations.decode(bytes).mutations;
   }
 
-  private download(reference: proto.ExternalBlobReference) {
+  private async download(reference: proto.ExternalBlobReference) {
     return downloadMedia(reference, "md-app-state", this.sock.config.proxy);
   }
 
@@ -492,7 +558,9 @@ export class AppStateSync {
       "changes:",
       changes.length,
     );
-    if (!changes.length) return;
+    if (!changes.length) {
+      return;
+    }
     try {
       this.sock.emit("app-state", { collection: name, isSnapshot, changes });
     } catch (error) {
@@ -507,15 +575,21 @@ export class AppStateSync {
     let salt: Buffer | undefined;
     let pushName: string | undefined;
     for (const { action, index, value, isRemoval } of changes) {
-      if (isRemoval) continue;
+      if (isRemoval) {
+        continue;
+      }
       if (action.type === "contact") {
         const pair = pairFrom(action.lid, action.jid);
-        if (pair) contacts.push(pair);
+        if (pair) {
+          contacts.push(pair);
+        }
       } else if (action.type === "push-name") {
         pushName = action.name;
       } else if (index[0] === "pnForLidChat") {
         const pair = pairFrom(index[1], value.pnForLidChatAction?.pnJid);
-        if (pair) chats.push(pair);
+        if (pair) {
+          chats.push(pair);
+        }
       } else if (index[0] === "nct_salt_sync") {
         salt = value.nctSaltSyncAction?.salt;
       }
@@ -523,20 +597,28 @@ export class AppStateSync {
     try {
       await this.learnPairs(contacts, "contact-sync");
       await this.learnPairs(chats, "pn-for-lid-chat-sync");
-      if (salt?.length) await this.sock.tcTokens.storeNctSalt(salt);
-      if (pushName) await this.setOwnName(pushName);
+      if (salt?.length) {
+        await this.sock.tcTokens.storeNctSalt(salt);
+      }
+      if (pushName) {
+        await this.setOwnName(pushName);
+      }
     } catch (error) {
       this.sock.reportError(error);
     }
   }
 
   private async learnPairs(pairs: readonly LidPnPair[], source: LidPnSource) {
-    if (pairs.length) await this.sock.lidMapping.learnMany(pairs, source);
+    if (pairs.length) {
+      await this.sock.lidMapping.learnMany(pairs, source);
+    }
   }
 
   async setOwnName(name: string) {
     const { me } = this.sock.auth.creds;
-    if (!me || me.name === name) return;
+    if (!me || me.name === name) {
+      return;
+    }
     await this.sock.updateCreds({ me: { id: me.id, name, lid: me.lid } });
   }
 }

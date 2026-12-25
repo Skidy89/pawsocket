@@ -40,7 +40,7 @@ export const getCompanionWebClientType = ([
   }
 
   return (
-    BROWSER_TO_COMPANION_WEB_CLIENT[browserName] ||
+    BROWSER_TO_COMPANION_WEB_CLIENT[browserName] ??
     CompanionWebClientType.OTHER_WEB_CLIENT
   );
 };
@@ -66,19 +66,24 @@ const webInfo = (): proto.ClientPayload_WebInfo => ({
   webSubPlatform: proto.ClientPayload_WebInfo_WebSubPlatform.WEB_BROWSER,
 });
 
+const isPlatformKey = (
+  key: string,
+): key is keyof typeof proto.DeviceProps_PlatformType =>
+  Object.hasOwn(proto.DeviceProps_PlatformType, key);
+
 const platformType = (browser: string) => {
-  const key =
-    browser.toUpperCase() as keyof typeof proto.DeviceProps_PlatformType;
-  return (
-    proto.DeviceProps_PlatformType[key] ??
-    proto.DeviceProps_PlatformType.DESKTOP
-  );
+  const key = browser.toUpperCase();
+  return isPlatformKey(key)
+    ? proto.DeviceProps_PlatformType[key]
+    : proto.DeviceProps_PlatformType.DESKTOP;
 };
 
 const browserVersion = (
   version: string,
 ): proto.DeviceProps_AppVersion | undefined => {
-  if (!/^\d+(\.\d+)*$/.test(version)) return undefined;
+  if (!/^\d+(\.\d+)*$/.test(version)) {
+    return undefined;
+  }
   const [primary, secondary, tertiary] = version.split(".").map(Number);
   return { primary, secondary, tertiary };
 };

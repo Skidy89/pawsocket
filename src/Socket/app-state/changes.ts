@@ -75,7 +75,9 @@ const messageKey = (
   index: readonly string[],
 ): AppStateMessageKey | undefined => {
   const [, remoteJid, id, fromMe, participant] = index;
-  if (!remoteJid || !id) return undefined;
+  if (!remoteJid || !id) {
+    return undefined;
+  }
   return {
     remoteJid,
     id,
@@ -118,8 +120,12 @@ const parseAction = (
         : [],
     };
   }
-  if (!first) return UNKNOWN;
+  if (!first) {
+    return UNKNOWN;
+  }
   switch (name) {
+    case undefined:
+      return UNKNOWN;
     case "archive":
       return {
         type: "archive",

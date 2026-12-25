@@ -33,10 +33,15 @@ const readMapping = (data: Uint8Array): MigratedPair | undefined => {
   let latest: Long | undefined;
   while (reader.pos < reader.len) {
     const tag = reader.uint32();
-    if (tag === PN_TAG) pn = reader.uint64();
-    else if (tag === ASSIGNED_LID_TAG) assigned = reader.uint64();
-    else if (tag === LATEST_LID_TAG) latest = reader.uint64();
-    else reader.skip(tag & 7, tag >>> 3);
+    if (tag === PN_TAG) {
+      pn = reader.uint64();
+    } else if (tag === ASSIGNED_LID_TAG) {
+      assigned = reader.uint64();
+    } else if (tag === LATEST_LID_TAG) {
+      latest = reader.uint64();
+    } else {
+      reader.skip(tag & 7, tag >>> 3);
+    }
   }
   return pn && assigned
     ? {
@@ -54,7 +59,9 @@ const readMappings = (data: Uint8Array) => {
     const tag = reader.uint32();
     if (tag === MAPPING_TAG) {
       const pair = readMapping(reader.bytes());
-      if (pair) pairs.push(pair);
+      if (pair) {
+        pairs.push(pair);
+      }
     } else {
       reader.skip(tag & 7, tag >>> 3);
     }
@@ -66,19 +73,25 @@ export const learnMigration = async (
   lidMapping: LidMapping,
   { encodedMappingPayload }: proto.LIDMigrationMappingSyncMessage,
 ) => {
-  if (!encodedMappingPayload?.length) return;
+  if (!encodedMappingPayload?.length) {
+    return;
+  }
   const data = await unzipAsync(encodedMappingPayload, {
     maxOutputLength: MAX_PAYLOAD_BYTES,
   });
   const migrated = readMappings(data);
   const current = await Promise.all(
-    migrated.map(({ pn }) => lidMapping.getLid(pn)),
+    migrated.map(async ({ pn }) => lidMapping.getLid(pn)),
   );
   const pairs: LidPnPair[] = [];
   for (const [index, { pn, assigned, latest }] of migrated.entries()) {
-    if (assigned === current[index]) continue;
+    if (assigned === current[index]) {
+      continue;
+    }
     pairs.push({ lid: assigned, pn, old: !!latest });
-    if (latest) pairs.push({ lid: latest, pn });
+    if (latest) {
+      pairs.push({ lid: latest, pn });
+    }
   }
   await lidMapping.learnMany(pairs, "migration-sync-latest");
 };

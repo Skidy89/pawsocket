@@ -6,10 +6,13 @@ import { resolveConfig, type SocketConfig } from "../../src/config";
 import { Socket } from "../../src/Socket/socket";
 import { Backoff } from "../../src/Socket/transport";
 import { NoiseHandshake } from "../../src/utils/noise";
+import { toError } from "../../src/utils/utils";
 
 const restores: (() => unknown)[] = [];
 afterEach(async () => {
-  for (const restore of restores.splice(0).toReversed()) await restore();
+  for (const restore of restores.splice(0).toReversed()) {
+    await restore();
+  }
 });
 
 /** a server that takes each connection, unless told to refuse the next ones */
@@ -24,9 +27,7 @@ class FakeWebSocket {
   static server: FakeServer;
   static readonly OPEN = 1;
   readyState = 0;
-  onopen?: () => void;
-  onclose?: (event: { code: number; reason: string }) => void;
-  onmessage?: (event: { data: ArrayBuffer }) => void;
+  private readonly listeners = new Map<string, ((event: unknown) => void)[]>();
 
   constructor(readonly url: string) {
     const { server } = FakeWebSocket;
@@ -39,15 +40,17 @@ class FakeWebSocket {
       }
       this.readyState = 1;
       server.connections.push(this);
-      this.onopen?.();
+      this.dispatch("open", {});
     });
   }
   /** the first thing sent is the client hello; a frame with one byte answers it */
   send() {
-    if (this.hasHello) return;
+    if (this.hasHello) {
+      return;
+    }
     this.hasHello = true;
     queueMicrotask(() =>
-      this.onmessage?.({ data: new Uint8Array([0, 0, 1, 7]).buffer }),
+      this.dispatch("message", { data: new Uint8Array([0, 0, 1, 7]).buffer }),
     );
   }
   private hasHello = false;
@@ -55,10 +58,20 @@ class FakeWebSocket {
     queueMicrotask(() => this.closeWith(code, reason));
   }
   terminate() {}
+  addEventListener(type: string, listener: (event: unknown) => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+  private dispatch(type: string, event: unknown) {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(event);
+    }
+  }
   closeWith(code: number, reason: string) {
-    if (this.readyState === 3) return;
+    if (this.readyState === 3) {
+      return;
+    }
     this.readyState = 3;
-    this.onclose?.({ code, reason });
+    this.dispatch("close", { code, reason });
   }
 }
 
@@ -88,15 +101,19 @@ const setup = (config: SocketConfig) => {
   restores.push(
     () => {
       globalThis.WebSocket = realWebSocket;
-      for (const spy of spies) spy.mockRestore();
+      for (const spy of spies) {
+        spy.mockRestore();
+      }
     },
-    () => sock.end(),
+    async () => sock.end(),
   );
   return { sock, server, closes };
 };
 
 const until = async (isDone: () => boolean) => {
-  for (let i = 0; i < 400 && !isDone(); i++) await Bun.sleep(5);
+  for (let i = 0; i < 400 && !isDone(); i++) {
+    await Bun.sleep(5);
+  }
   expect(isDone()).toBe(true);
 };
 
@@ -127,7 +144,7 @@ describe("BetterReconnect", () => {
     // expect().rejects on a promise that is still pending blocks bun's event loop
     const failed = sock.connect().then(
       () => "connected",
-      (error: Error) => error.message,
+      (error: unknown) => toError(error).message,
     );
     await until(() => server.attempts > 2);
     await sock.end();
@@ -217,10 +234,12 @@ describe("CleanSocket", () => {
     const state: string[] = [];
     send.mockImplementation(async () => {
       state.push(sock.state);
-      return {} as never;
+      return {};
     });
     sock.once("close", () => {
-      void sock.sendMessage("1@s.whatsapp.net", { text: "b" });
+      sock
+        .sendMessage("1@s.whatsapp.net", { text: "b" })
+        .catch((error: unknown) => sock.reportError(error));
     });
     first.resolve({} as never);
     await sending;
@@ -232,13 +251,13 @@ describe("CleanSocket", () => {
   test("if it can't connect again, what waits fails instead of hanging", async () => {
     const { sock, server, closes } = setup(CLEAN);
     await sock.connect();
-    sock.auth.creds.me = { id: "100:1@s.whatsapp.net" };
+    await sock.updateCreds({ me: { id: "100:1@s.whatsapp.net" } });
     server.refusing = Infinity;
     let outcome = "";
     sock.once("close", () => {
       sock
         .relayMessage("1@s.whatsapp.net", { conversation: "a" })
-        .catch((error: Error) => (outcome = error.message));
+        .catch((error: unknown) => (outcome = toError(error).message));
     });
     await until(() => outcome !== "");
     expect(closes.length).toBeGreaterThan(1);

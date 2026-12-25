@@ -55,8 +55,12 @@ export class Receipts {
     >();
     for (const { id, remoteJid: to, fromMe, ...key } of keys) {
       const author = key.participant ?? key.senderJid;
-      if (fromMe || isMe(author, me)) continue;
-      if (!id || !to) throw new Error("Cannot read message without key");
+      if (fromMe || isMe(author, me)) {
+        continue;
+      }
+      if (!id || !to) {
+        throw new Error("Cannot read message without key");
+      }
       if (jidDecode(to)?.server === NEWSLETTER_SERVER) {
         throw new Error("Cannot send read receipts to newsletters");
       }
@@ -68,10 +72,15 @@ export class Receipts {
         needsAuthor && author ? jidNormalizedUser(author) : undefined;
       const batchId = `${to} ${participant ?? ""}`;
       const batch = batches.get(batchId);
-      if (batch) batch.ids.add(id);
-      else batches.set(batchId, { to, participant, ids: new Set([id]) });
+      if (batch) {
+        batch.ids.add(id);
+      } else {
+        batches.set(batchId, { to, participant, ids: new Set([id]) });
+      }
     }
-    if (!batches.size) return;
+    if (!batches.size) {
+      return;
+    }
 
     const isPrivate = [...batches.values()].some(({ to }) => !isGroupJid(to));
     const privateType = isPrivate ? await this.getReadType() : "read";
@@ -85,7 +94,9 @@ export class Receipts {
           start + MAX_IDS_PER_RECEIPT,
         );
         const attrs: Attrs = { id, to, type, t };
-        if (participant) attrs["participant"] = participant;
+        if (participant) {
+          attrs["participant"] = participant;
+        }
         const items = others.map((other) => ({
           tag: "item",
           attrs: { id: other },
@@ -110,7 +121,9 @@ export class Receipts {
     try {
       return await request;
     } catch (error) {
-      if (this.readType === request) this.readType = undefined;
+      if (this.readType === request) {
+        this.readType = undefined;
+      }
       throw error;
     }
   }
@@ -130,14 +143,21 @@ export class Receipts {
   /** the message arrived and could be read */
   async sendDelivery(node: BinaryNode) {
     const { id, from, participant, category } = node.attrs;
-    if (!id || !from) return;
+    if (!id || !from) {
+      return;
+    }
     const isPeer = category === "peer";
     const fromMe = isMe(participant ?? from, this.sock.auth.creds.me);
 
     const attrs = await this.address(node, id, from);
-    if (isPeer) attrs["type"] = "peer_msg";
-    else if (fromMe) attrs["type"] = "sender";
-    if (isStatus(node, from)) attrs["class"] = "status";
+    if (isPeer) {
+      attrs["type"] = "peer_msg";
+    } else if (fromMe) {
+      attrs["type"] = "sender";
+    }
+    if (isStatus(node, from)) {
+      attrs["class"] = "status";
+    }
     this.sock.sendNode({ tag: "receipt", attrs });
   }
 
@@ -148,13 +168,19 @@ export class Receipts {
     reason: RetryReason | undefined,
   ) {
     const { id, from, t, category } = node.attrs;
-    if (!id || !from) return;
+    if (!id || !from) {
+      return;
+    }
     const attrs = await this.address(node, id, from);
     attrs["type"] = "retry";
-    if (category === "peer") attrs["category"] = "peer";
+    if (category === "peer") {
+      attrs["category"] = "peer";
+    }
 
     const retry: Attrs = { v: "1", count: String(count), id, t: t ?? "0" };
-    if (reason !== undefined) retry["error"] = String(reason);
+    if (reason !== undefined) {
+      retry["error"] = String(reason);
+    }
 
     const content: BinaryNode[] = [
       { tag: "retry", attrs: retry },
@@ -182,13 +208,17 @@ export class Receipts {
     const { participant, recipient, category } = attrs;
     if (!isUserJid(from)) {
       const out: Attrs = { id, to: from };
-      if (participant) out["participant"] = participant;
+      if (participant) {
+        out["participant"] = participant;
+      }
       return out;
     }
     const isOurs = isMe(from, this.sock.auth.creds.me) && category !== "peer";
     const target = await this.preferLid(from, isOurs ? recipient : undefined);
     const out: Attrs = { id, to: target.to };
-    if (target.recipient) out["recipient"] = target.recipient;
+    if (target.recipient) {
+      out["recipient"] = target.recipient;
+    }
     return out;
   }
 
@@ -207,7 +237,9 @@ export class Receipts {
       return { to: from, recipient: chat };
     }
     const to = jidEncode(ownLid, LID_SERVER, jidDecode(from)?.device);
-    if (!chat || isLidJid(chat)) return { to, recipient: chat };
+    if (!chat || isLidJid(chat)) {
+      return { to, recipient: chat };
+    }
     const chatLid = isMe(chat, me)
       ? jidEncode(ownLid, LID_SERVER)
       : await this.sock.lidMapping.getLid(chat);
@@ -217,7 +249,9 @@ export class Receipts {
   /** what the sender needs to start a new session with us */
   private async buildKeys(): Promise<BinaryNode> {
     const { signedIdentityKey, signedPreKey, account } = this.sock.auth.creds;
-    if (!account) throw new Error("Cannot send keys before pairing");
+    if (!account) {
+      throw new Error("Cannot send keys before pairing");
+    }
     const [preKeyId, preKey] = await this.sock.prekeys.takeOne();
     return {
       tag: "keys",

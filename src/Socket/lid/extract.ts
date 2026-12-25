@@ -23,9 +23,15 @@ export const pairFrom = (
   a: string | undefined,
   b: string | undefined,
 ): LidPnPair | undefined => {
-  if (!a || !b) return undefined;
-  if (lidUser(a) && pnUser(b)) return { lid: a, pn: b };
-  if (pnUser(a) && lidUser(b)) return { lid: b, pn: a };
+  if (!a || !b) {
+    return undefined;
+  }
+  if (lidUser(a) && pnUser(b)) {
+    return { lid: a, pn: b };
+  }
+  if (pnUser(a) && lidUser(b)) {
+    return { lid: b, pn: a };
+  }
   return undefined;
 };
 
@@ -46,8 +52,16 @@ export const one = (
   return found.length ? [{ source, pairs: found }] : [];
 };
 
-const descendants = (node: BinaryNode): BinaryNode[] =>
-  getChildren(node).flatMap((child) => [child, ...descendants(child)]);
+const descendants = (
+  node: BinaryNode,
+  found: BinaryNode[] = [],
+): BinaryNode[] => {
+  for (const child of getChildren(node)) {
+    found.push(child);
+    descendants(child, found);
+  }
+  return found;
+};
 
 const fromDevicesNotification = ({ attrs }: BinaryNode): Extracted[] =>
   one("device-notification", pairFrom(attrs["from"], attrs["lid"]));
@@ -62,7 +76,9 @@ const fromIdentityNotification = (node: BinaryNode): Extracted[] =>
 
 const fromContactsNotification = (node: BinaryNode): Extracted[] => {
   const modify = getChild(node, "modify");
-  if (!modify) return [];
+  if (!modify) {
+    return [];
+  }
   return one(
     "contact-notification",
     pairFrom(modify.attrs["old"], modify.attrs["old_lid"]),
@@ -107,6 +123,7 @@ export const fromNotification = (node: BinaryNode): Extracted[] => {
       return fromContactsNotification(node);
     case "w:gp2":
       return fromGroupNode(node);
+    case undefined:
     default:
       return [];
   }
@@ -119,7 +136,9 @@ const fromPeerRecipient = (
   const pair =
     pairFrom(chat, attrs["peer_recipient_pn"]) ??
     pairFrom(chat, attrs["peer_recipient_lid"]);
-  if (!pair) return [];
+  if (!pair) {
+    return [];
+  }
   const latest = attrs["recipient_latest_lid"];
   if (latest && lidUser(latest)) {
     return one(

@@ -35,12 +35,16 @@ export class SavedCache<V extends object> {
   disconnect() {
     this.isConfirmed = false;
     this.checked.clear();
-    if (!this.options.storage) this.memory.clear();
+    if (!this.options.storage) {
+      this.memory.clear();
+    }
   }
 
   /** frees the memory of what can be read again from the storage */
   release() {
-    if (this.unsaved.size) return;
+    if (this.unsaved.size) {
+      return;
+    }
     this.version++;
     this.memory.clear();
   }
@@ -58,11 +62,16 @@ export class SavedCache<V extends object> {
     const missing: string[] = [];
     for (const id of ids) {
       const value = this.memory.get(id);
-      if (value) found.set(id, value);
-      else if (!this.unsaved.has(id)) missing.push(id);
+      if (value) {
+        found.set(id, value);
+      } else if (!this.unsaved.has(id)) {
+        missing.push(id);
+      }
     }
     const { storage, onError } = this.options;
-    if (!storage || !missing.length) return found;
+    if (!storage || !missing.length) {
+      return found;
+    }
 
     const { version } = this;
     try {
@@ -104,9 +113,11 @@ export class SavedCache<V extends object> {
     this.markUnsaved(id);
   }
 
-  flush(): Promise<void> {
+  async flush(): Promise<void> {
     const { storage, onError } = this.options;
-    if (!storage || !this.unsaved.size) return Promise.resolve();
+    if (!storage || !this.unsaved.size) {
+      return;
+    }
     return this.writes.run("write", async () => {
       try {
         await this.save(storage);
@@ -123,21 +134,27 @@ export class SavedCache<V extends object> {
     this.checked.clear();
     this.epoch = Promise.resolve(epoch);
     const { storage } = this.options;
-    if (!storage) return;
-    await this.writes.run("write", () =>
+    if (!storage) {
+      return;
+    }
+    await this.writes.run("write", async () =>
       storage.write(new Map([[EPOCH_ID, { epoch, value: undefined }]])),
     );
   }
 
   private markUnsaved(id: string) {
     this.version++;
-    if (this.options.storage) this.unsaved.set(id, this.version);
+    if (this.options.storage) {
+      this.unsaved.set(id, this.version);
+    }
   }
 
   private async save(storage: CacheStorage<V>) {
     const epoch = await this.loadEpoch(storage);
     const saving = new Map(this.unsaved);
-    if (!saving.size) return;
+    if (!saving.size) {
+      return;
+    }
     const records = new Map<string, SavedRecord<V> | null>();
     for (const id of saving.keys()) {
       const value = this.memory.peek(id);
@@ -145,18 +162,24 @@ export class SavedCache<V extends object> {
     }
     await storage.write(records);
     for (const [id, version] of saving) {
-      if (this.unsaved.get(id) === version) this.unsaved.delete(id);
+      if (this.unsaved.get(id) === version) {
+        this.unsaved.delete(id);
+      }
     }
   }
 
-  private loadEpoch(storage: CacheStorage<V>): Promise<string> {
-    if (this.epoch) return this.epoch;
+  private async loadEpoch(storage: CacheStorage<V>): Promise<string> {
+    if (this.epoch) {
+      return this.epoch;
+    }
     const read = async () => {
       const stored = await storage.read([EPOCH_ID]);
       return stored.get(EPOCH_ID)?.epoch ?? "";
     };
     const loading = read().catch((error: unknown) => {
-      if (this.epoch === loading) this.epoch = undefined;
+      if (this.epoch === loading) {
+        this.epoch = undefined;
+      }
       throw error;
     });
     this.epoch = loading;

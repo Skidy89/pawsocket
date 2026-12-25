@@ -53,12 +53,14 @@ export class RetryRequests {
 
   async handle(node: BinaryNode) {
     const request = this.parse(node);
-    if (!request) return;
+    if (!request) {
+      return;
+    }
     const { current } = await resolveAddress(
       request.device,
       this.sock.lidMapping,
     );
-    await this.locks.run(current, () => this.answer(request, current));
+    await this.locks.run(current, async () => this.answer(request, current));
   }
 
   private async answer(request: RetryRequest, address: string) {
@@ -144,7 +146,9 @@ export class RetryRequests {
 
     if (count === BASE_KEY_CHECK) {
       const baseKey = (await sessions.info(device))?.baseKey;
-      if (baseKey) this.baseKeys.set(key, baseKey);
+      if (baseKey) {
+        this.baseKeys.set(key, baseKey);
+      }
     } else if (count > BASE_KEY_CHECK) {
       const before = this.baseKeys.get(key);
       const now = (await sessions.info(device))?.baseKey;
@@ -158,8 +162,12 @@ export class RetryRequests {
   private async mayRead({ from, device }: RetryRequest, { chat }: SentMessage) {
     const { me } = this.sock.auth.creds;
     if (isGroupJid(chat)) {
-      if (from !== chat) return false;
-      if (isMe(device, me)) return true;
+      if (from !== chat) {
+        return false;
+      }
+      if (isMe(device, me)) {
+        return true;
+      }
       const { participants } = await this.sock.groups.get(chat);
       return participants.some(
         ({ jid, lid, pn }) =>
@@ -168,7 +176,9 @@ export class RetryRequests {
           areJidsSameUser(pn, device),
       );
     }
-    if (!isUserJid(from)) return false;
+    if (!isUserJid(from)) {
+      return false;
+    }
     return (
       isMe(device, me) ||
       areJidsSameUser(device, chat) ||
@@ -204,7 +214,9 @@ export class RetryRequests {
 
   private parseKeys(node: BinaryNode) {
     const keys = getChild(node, "keys");
-    if (!keys) return undefined;
+    if (!keys) {
+      return undefined;
+    }
     try {
       return parseKeyBundle(keys, node);
     } catch (error) {

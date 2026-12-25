@@ -12,13 +12,17 @@ import { signalAddress } from "./address";
 
 const bytesOf = (parent: BinaryNode | undefined, tag: string) => {
   const bytes = getBinaryContent(getChild(parent, tag));
-  if (!bytes?.length) throw new Error(`Key bundle without ${tag}`);
+  if (!bytes?.length) {
+    throw new Error(`Key bundle without ${tag}`);
+  }
   return bytes;
 };
 
 const numberOf = (parent: BinaryNode | undefined, tag: string) => {
   const bytes = bytesOf(parent, tag);
-  if (bytes.length > 4) throw new Error(`Key bundle with invalid ${tag}`);
+  if (bytes.length > 4) {
+    throw new Error(`Key bundle with invalid ${tag}`);
+  }
   return bytes.readUIntBE(0, bytes.length);
 };
 
@@ -71,14 +75,18 @@ export const fetchKeyBundles = async (
   const users = new Map<string, BinaryNode>();
   for (const user of getChildren(getChild(reply, "list"), "user")) {
     const { jid } = user.attrs;
-    if (jid) users.set(signalAddress(jid), user);
+    if (jid) {
+      users.set(signalAddress(jid), user);
+    }
   }
 
   const bundles = new Map<string, PreKeyBundleIn | Error>();
   for (const jid of jids) {
     const user = users.get(signalAddress(jid));
     try {
-      if (!user) throw new Error("Key bundle missing from the reply");
+      if (!user) {
+        throw new Error("Key bundle missing from the reply");
+      }
       bundles.set(jid, parseKeyBundle(user));
     } catch (error) {
       bundles.set(jid, toError(error));

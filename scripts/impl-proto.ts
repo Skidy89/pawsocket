@@ -6,11 +6,11 @@ import {
   FileDescriptorSetSchema,
   type DescriptorProto,
 } from "@bufbuild/protobuf/wkt";
-import protobuf from "protobufjs";
+import { MapField, Root, Type, type Message } from "protobufjs";
 import * as descriptorModule from "protobufjs/ext/descriptor/index.js";
 
 const { FileDescriptorSet } = descriptorModule as unknown as {
-  FileDescriptorSet: protobuf.Type;
+  FileDescriptorSet: Type;
 };
 const root = path.resolve(import.meta.dir, "..");
 const PLUGIN = path.join(root, "node_modules/ts-proto/protoc-gen-ts_proto");
@@ -33,36 +33,44 @@ const OPTIONS = [
   "snakeToCamel=false",
 ];
 
-const qualifyTypes = (message: DescriptorProto, type: protobuf.Type) => {
+const qualifyTypes = (message: DescriptorProto, type: Type) => {
   for (const field of message.field) {
-    if (!field.typeName) continue;
+    if (!field.typeName) {
+      continue;
+    }
     const source = type.fieldsArray.find(({ id }) => id === field.number);
     const resolved = source?.resolve().resolvedType;
-    if (source instanceof protobuf.MapField) {
+    if (source instanceof MapField) {
       const name = field.typeName.split(".").at(-1);
       const entry = message.nestedType.find((nested) => nested.name === name);
       for (const part of entry?.field ?? []) {
-        if (part.typeName && resolved) part.typeName = resolved.fullName;
+        if (part.typeName && resolved) {
+          part.typeName = resolved.fullName;
+        }
       }
       field.typeName = `${type.fullName}.${name}`;
     } else {
-      if (!resolved) throw new Error(`Unknown type ${field.typeName}`);
+      if (!resolved) {
+        throw new Error(`Unknown type ${field.typeName}`);
+      }
       field.typeName = resolved.fullName;
     }
   }
   for (const nested of message.nestedType) {
     const nestedType = type.nested?.[nested.name];
-    if (nestedType instanceof protobuf.Type) qualifyTypes(nested, nestedType);
+    if (nestedType instanceof Type) {
+      qualifyTypes(nested, nestedType);
+    }
   }
 };
 
 const describe = async (protoPath: string) => {
-  const schema = new protobuf.Root();
+  const schema = new Root();
   await schema.load(protoPath);
   schema.resolveAll();
   const set = (
-    schema as protobuf.Root & {
-      toDescriptor(edition: string): protobuf.Message;
+    schema as Root & {
+      toDescriptor(edition: string): Message;
     }
   ).toDescriptor("proto2");
   const { file } = fromBinary(
@@ -87,7 +95,9 @@ const READER_IMPORT =
 
 const replaceOrFail = (code: string, from: string | RegExp, to: string) => {
   const replaced = code.replaceAll(from, to);
-  if (replaced === code) throw new Error(`ts-proto no longer writes ${from}`);
+  if (replaced === code) {
+    throw new Error(`ts-proto no longer writes ${from}`);
+  }
   return replaced;
 };
 
@@ -134,7 +144,9 @@ const optimizeForAot = (code: string) => {
 
 const generate = async (name: string) => {
   const config = PROTOS[name];
-  if (!config) throw new Error(`Unknown proto "${name}"`);
+  if (!config) {
+    throw new Error(`Unknown proto "${name}"`);
+  }
   const files = await describe(path.join(root, name, `${name}.proto`));
   const request = create(CodeGeneratorRequestSchema, {
     fileToGenerate: files.map((file) => file.name),
@@ -148,7 +160,9 @@ const generate = async (name: string) => {
     timeout: 60_000,
   });
   const output = await new Response(plugin.stdout).bytes();
-  if ((await plugin.exited) !== 0) throw new Error(`${name}: ts-proto failed`);
+  if ((await plugin.exited) !== 0) {
+    throw new Error(`${name}: ts-proto failed`);
+  }
   const response = fromBinary(CodeGeneratorResponseSchema, output);
   const [generated] = response.file;
   if (response.error || !generated || response.file.length !== 1) {

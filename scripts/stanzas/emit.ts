@@ -41,7 +41,9 @@ const emitContent = ({ children, content }: Shape, indent: string) => {
     );
     list = `(\n${members.join("")}${indent})[]`;
   }
-  if (!content) return list;
+  if (!content) {
+    return list;
+  }
   return list ? `${list} | ${LEAF}` : LEAF;
 };
 

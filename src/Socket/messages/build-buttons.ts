@@ -18,7 +18,9 @@ const buildButton = ({
 
 const buildButtonList = (buttons: readonly ReplyButton[]) => {
   const built: Message_ButtonsMessage_Button[] = [];
-  for (const button of buttons) built.push(buildButton(button));
+  for (const button of buttons) {
+    built.push(buildButton(button));
+  }
   return built;
 };
 

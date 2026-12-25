@@ -24,10 +24,14 @@ export const isIgnoredMessage = (
   if (!sock.config.shouldIgnoreJid || !from || category === "peer") {
     return false;
   }
-  if (!isUserJid(from)) return isIgnoredJid(sock, from);
+  if (!isUserJid(from)) {
+    return isIgnoredJid(sock, from);
+  }
   const fromMe = isMe(from, sock.auth.creds.me);
   const chat = fromMe ? recipient : from;
-  if (!chat) return false;
+  if (!chat) {
+    return false;
+  }
   const alternate = fromMe
     ? (attrs["recipient_pn"] ??
       attrs["recipient_lid"] ??

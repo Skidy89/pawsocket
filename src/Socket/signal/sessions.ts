@@ -77,26 +77,37 @@ interface Decrypted {
  */
 export const readPreKeyIds = (message: Buffer) => {
   const version = message[0];
-  if (version === undefined) throw new Error("Message too short");
+  if (version === undefined) {
+    throw new Error("Message too short");
+  }
   if ((version & 0x0f) > SIGNAL_VERSION || version >> 4 < SIGNAL_VERSION) {
     throw new Error("Incompatible version number on WhisperMessage");
   }
   const { preKeyId, signedPreKeyId, baseKey, identityKey } =
     PreKeySignalMessage.decode(message.subarray(1));
-  const missing = (what: string) =>
-    new Error(`Malformed PreKeyWhisperMessage: missing ${what}`);
-  if (signedPreKeyId === undefined) throw missing("signedPreKeyId");
-  if (!baseKey) throw missing("baseKey");
-  if (!identityKey) throw missing("identityKey");
+  if (signedPreKeyId === undefined) {
+    throw missingField("signedPreKeyId");
+  }
+  if (!baseKey) {
+    throw missingField("baseKey");
+  }
+  if (!identityKey) {
+    throw missingField("identityKey");
+  }
   return { preKeyId, signedPreKeyId };
 };
+
+const missingField = (what: string) =>
+  new Error(`Malformed PreKeyWhisperMessage: missing ${what}`);
 
 const signalKeyPairs = new WeakMap<KeyPair, KeyPairIn>();
 
 /** our key pair with the 0x05-prefixed public key the native Signal code expects */
 const toSignalKeyPair = (keyPair: KeyPair): KeyPairIn => {
   const known = signalKeyPairs.get(keyPair);
-  if (known) return known;
+  if (known) {
+    return known;
+  }
   const converted: KeyPairIn = {
     pubKey: Buffer.from(generateSignalPubKey(keyPair.pubKey)),
     privKey: Buffer.from(keyPair.privKey),
@@ -166,7 +177,9 @@ export class SignalSessions {
     const byAddress = new Map<string, string>();
     for (const address of alternate ? [jid, alternate] : [jid]) {
       const { user, server } = jidDecode(address) ?? {};
-      if (!user || !server) continue;
+      if (!user || !server) {
+        continue;
+      }
       for (let device = 0; device < MAX_DEVICES; device++) {
         const deviceJid = jidEncode(user, server, device);
         byAddress.set(signalAddress(deviceJid), deviceJid);
@@ -178,7 +191,9 @@ export class SignalSessions {
     const found: string[] = [];
     for (const address of stored.keys()) {
       const deviceJid = byAddress.get(address);
-      if (deviceJid) found.push(deviceJid);
+      if (deviceJid) {
+        found.push(deviceJid);
+      }
     }
     await this.delete(found);
   }
@@ -186,8 +201,12 @@ export class SignalSessions {
   /** starts a new session even if one is open, with the given keys or else with those the server has */
   async renew(jid: string, bundle?: PreKeyBundleIn) {
     const keys = bundle ?? (await fetchKeyBundles(this.sock, [jid])).get(jid);
-    if (!keys) throw new Error(`No keys for ${jid}`);
-    if (keys instanceof Error) throw keys;
+    if (!keys) {
+      throw new Error(`No keys for ${jid}`);
+    }
+    if (keys instanceof Error) {
+      throw keys;
+    }
     await this.replace(jid, keys);
   }
 
@@ -195,26 +214,37 @@ export class SignalSessions {
   async ensure(jids: readonly string[]): Promise<Map<string, Error>> {
     const failed = new Map<string, Error>();
     const missing = await this.withoutSession(jids);
-    if (!missing.length) return failed;
+    if (!missing.length) {
+      return failed;
+    }
     let bundles: Map<string, PreKeyBundleIn | Error>;
     try {
       bundles = await fetchKeyBundles(this.sock, missing);
     } catch (error) {
-      if (!areDeleted(error, missing)) throw error;
-      for (const jid of missing) failed.set(jid, new DeletedDeviceError(jid));
+      if (!areDeleted(error, missing)) {
+        throw error;
+      }
+      for (const jid of missing) {
+        failed.set(jid, new DeletedDeviceError(jid));
+      }
       return failed;
     }
     const usable: { jid: string; bundle: PreKeyBundleIn }[] = [];
     for (const [jid, bundle] of bundles) {
-      if (bundle instanceof Error) failed.set(jid, bundle);
-      else usable.push({ jid, bundle });
+      if (bundle instanceof Error) {
+        failed.set(jid, bundle);
+      } else {
+        usable.push({ jid, bundle });
+      }
     }
     try {
       for (const [jid, error] of await this.startMissing(usable)) {
         failed.set(jid, error);
       }
     } catch (error) {
-      for (const { jid } of usable) failed.set(jid, toError(error));
+      for (const { jid } of usable) {
+        failed.set(jid, toError(error));
+      }
     }
     return failed;
   }
@@ -247,14 +277,15 @@ export class SignalSessions {
     }[] = [];
     for (const [index, item] of items.entries()) {
       const address = addresses[index];
-      if (address) entries.push({ address, item, index });
+      if (address) {
+        entries.push({ address, item, index });
+      }
     }
     for (const round of toRounds(entries)) {
       // a second message for the same session needs the record the first one left
-      // eslint-disable-next-line no-await-in-loop
       const encrypted = await this.records.updateMany(
         round.map(({ address }) => address),
-        (records) =>
+        async (records) =>
           this.encryptNative(
             round.map(({ item }) => item),
             records,
@@ -262,7 +293,9 @@ export class SignalSessions {
       );
       for (const [position, { index }] of round.entries()) {
         const result = encrypted[position];
-        if (result) results.set(index, result);
+        if (result) {
+          results.set(index, result);
+        }
       }
     }
     return items.map(
@@ -278,7 +311,9 @@ export class SignalSessions {
     const inputs: EncryptItemIn[] = [];
     for (const [index, { plaintext }] of items.entries()) {
       const record = records[index];
-      if (record) inputs.push({ record, plaintext: asBuffer(plaintext) });
+      if (record) {
+        inputs.push({ record, plaintext: asBuffer(plaintext) });
+      }
     }
     const outputs = inputs.length
       ? await sessionEncryptManyAsync(
@@ -309,7 +344,9 @@ export class SignalSessions {
     });
   }
 
-  decryptBatch(messages: readonly BatchMessage[]): Promise<BatchResult[]> {
+  async decryptBatch(
+    messages: readonly BatchMessage[],
+  ): Promise<BatchResult[]> {
     return decryptBatch(
       this.records,
       this.decryptNative,
@@ -318,7 +355,7 @@ export class SignalSessions {
         ciphertext,
         context: `msg from ${jid}`,
       })),
-      ({ jid }) => resolveAddress(jid, this.sock.lidMapping),
+      async ({ jid }) => resolveAddress(jid, this.sock.lidMapping),
     );
   }
 
@@ -327,7 +364,7 @@ export class SignalSessions {
     const message = asBuffer(ciphertext);
     const { plaintext, usedPreKeyId } = await this.records.update(
       await resolveAddress(jid, this.sock.lidMapping),
-      (record) =>
+      async (record) =>
         type === "msg"
           ? this.decryptWhisper(record, message, context)
           : this.decryptPreKey(record, message, context),
@@ -370,7 +407,9 @@ export class SignalSessions {
     items: readonly { jid: string; bundle: PreKeyBundleIn }[],
   ): Promise<Map<string, Error>> {
     const failed = new Map<string, Error>();
-    if (!items.length) return failed;
+    if (!items.length) {
+      return failed;
+    }
     const addresses = await resolveAddresses(
       items.map(({ jid }) => jid),
       this.sock.lidMapping,
@@ -379,7 +418,9 @@ export class SignalSessions {
       record: Buffer | null | undefined,
       { jid, bundle }: { jid: string; bundle: PreKeyBundleIn },
     ): Promise<RecordUpdate<undefined>> => {
-      if (record && hasOpenSession(record)) return UNCHANGED;
+      if (record && hasOpenSession(record)) {
+        return UNCHANGED;
+      }
       try {
         return {
           record: await sessionProcessPrekeyBundleAsync(
@@ -400,15 +441,16 @@ export class SignalSessions {
     }[] = [];
     for (const [index, item] of items.entries()) {
       const address = addresses[index];
-      if (address) entries.push({ address, item });
+      if (address) {
+        entries.push({ address, item });
+      }
     }
     for (const round of toRounds(entries)) {
-      // eslint-disable-next-line no-await-in-loop
       await this.records.updateMany(
         round.map(({ address }) => address),
-        (records) =>
+        async (records) =>
           Promise.all(
-            round.map(({ item }, index) => start(records[index], item)),
+            round.map(async ({ item }, index) => start(records[index], item)),
           ),
       );
     }
@@ -430,7 +472,7 @@ export class SignalSessions {
     );
   }
 
-  private readonly decryptNative = (sessions: DecryptBatchIn[]) =>
+  private readonly decryptNative = async (sessions: DecryptBatchIn[]) =>
     sessionDecryptWhisperBatchAsync(sessions, this.ourIdentity.pubKey);
 
   private async decryptWhisper(
@@ -478,7 +520,7 @@ export class SignalSessions {
       toSignalKeyPair(signedPreKey.keyPair),
       preKey ? toSignalKeyPair(preKey) : null,
       message,
-    ).catch((error) => {
+    ).catch((error: unknown) => {
       throw toDecryptError(toError(error).message, context);
     });
     return {

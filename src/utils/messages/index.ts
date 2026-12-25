@@ -13,7 +13,9 @@ export * from "./types";
 export const resolveMessageStore = (
   config: ResolvedConfig,
 ): MessageStore | undefined => {
-  if (!config.features.has("saveMessages")) return undefined;
+  if (!config.features.has("saveMessages")) {
+    return undefined;
+  }
   const store =
     config.messageStore ??
     (config.authType === "sqlite"

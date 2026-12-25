@@ -89,7 +89,9 @@ const REPORTED: readonly (readonly [number, Fields | null])[] = [
   [129, fields([], [[5, CONTEXT]])],
   [134, WRAPPER],
 ];
-for (const [field, covered] of REPORTED) MESSAGE.set(field, covered);
+for (const [field, covered] of REPORTED) {
+  MESSAGE.set(field, covered);
+}
 
 const varint = (value: number) => {
   const bytes: number[] = [];
@@ -150,7 +152,9 @@ export const canHaveReportingToken = (message: proto.Message): boolean => {
     return false;
   }
   const { protocolMessage } = content;
-  if (!protocolMessage) return true;
+  if (!protocolMessage) {
+    return true;
+  }
   const type = protocolMessage.type ?? REVOKE;
   return (
     type !== REVOKE &&
@@ -190,7 +194,9 @@ export const buildReportingNode = ({
   content,
 }: ReportedMessage): BinaryNode | undefined => {
   const covered = reportingContent(content);
-  if (!covered.length) return undefined;
+  if (!covered.length) {
+    return undefined;
+  }
   const key = hkdf(secret, KEY_LENGTH, {
     info: `${id}${sender}${chat}Report Token`,
   });

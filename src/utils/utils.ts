@@ -11,7 +11,7 @@ export const TimeMs = {
 
 export class MessageTagGenerator {
   private epoch = 1;
-  private prefix: string;
+  private readonly prefix: string;
   constructor() {
     this.prefix = this.generateTagPrefix();
   }
@@ -80,10 +80,12 @@ export class KeyedMutex {
     return this.tails.size === 0;
   }
 
-  run<T>(key: string, task: () => Promise<T>): Promise<T> {
+  async run<T>(key: string, task: () => Promise<T>): Promise<T> {
     const result = (this.tails.get(key) ?? UNLOCKED).then(task);
     const release = () => {
-      if (this.tails.get(key) === tail) this.tails.delete(key);
+      if (this.tails.get(key) === tail) {
+        this.tails.delete(key);
+      }
     };
     const tail: Promise<void> = result.then(release, release);
     this.tails.set(key, tail);
@@ -94,21 +96,27 @@ export class KeyedMutex {
    * Holds several keys at once. They are all queued for in the same step, so
    * tasks with keys in common can't end up waiting for each other.
    */
-  runAll<T>(keys: readonly string[], task: () => Promise<T>): Promise<T> {
+  async runAll<T>(keys: readonly string[], task: () => Promise<T>): Promise<T> {
     const held: Promise<void>[] = [];
     for (const key of keys) {
       const tail = this.tails.get(key);
-      if (tail) held.push(tail);
+      if (tail) {
+        held.push(tail);
+      }
     }
     const ready: Promise<unknown> = held.length ? Promise.all(held) : UNLOCKED;
     const result = ready.then(task);
     const release = () => {
       for (const key of keys) {
-        if (this.tails.get(key) === tail) this.tails.delete(key);
+        if (this.tails.get(key) === tail) {
+          this.tails.delete(key);
+        }
       }
     };
     const tail: Promise<void> = result.then(release, release);
-    for (const key of keys) this.tails.set(key, tail);
+    for (const key of keys) {
+      this.tails.set(key, tail);
+    }
     return result;
   }
 }

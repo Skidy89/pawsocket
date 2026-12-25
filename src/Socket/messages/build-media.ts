@@ -19,11 +19,11 @@ export const isMediaContent = (
   content: AnyMessageContent,
 ): content is AnyMediaContent =>
   !!(
-    content.image ||
-    content.video ||
-    content.audio ||
-    content.document ||
-    content.sticker ||
+    content.image ??
+    content.video ??
+    content.audio ??
+    content.document ??
+    content.sticker ??
     content.stickerPack
   );
 

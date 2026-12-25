@@ -1,4 +1,3 @@
-/* eslint-disable no-await-in-loop */
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import type { Chat } from "../../defaults";
 import type { Socket } from "../socket";
@@ -45,36 +44,41 @@ const merge = (
 };
 
 export class TCToken {
-  private TC_TOKEN_BUCKET_DURATION = 604800;
-  private TC_TOKEN_NUM_BUCKETS = 4;
+  private readonly TC_TOKEN_BUCKET_DURATION = 604800;
+  private readonly TC_TOKEN_NUM_BUCKETS = 4;
   private readonly locks = new KeyedMutex();
   private readonly issuing = new Set<string>();
-  private mayUseNct = false;
   constructor(private readonly socket: Socket) {}
   async resolveIssuerJid(jid: string, issuedToLid: boolean) {
     const isLid = isLidJid(jid);
     if (issuedToLid) {
-      if (isLid) return jid;
-      let issuerLid = await this.socket.lidMapping.getLid(jid);
-      if (!issuerLid) {
-        issuerLid = await this.socket.lidMapping.getPn(jid);
+      if (isLid) {
+        return jid;
       }
-      return issuerLid;
+      return (
+        (await this.socket.lidMapping.getLid(jid)) ||
+        (await this.socket.lidMapping.getPn(jid))
+      );
     }
-    if (!isLid) return jid;
-    let issuerJid = await this.socket.lidMapping.getPn(jid);
-    if (!issuerJid) {
-      issuerJid = await this.socket.lidMapping.getLid(jid);
+    if (!isLid) {
+      return jid;
     }
-    return issuerJid;
+    return (
+      (await this.socket.lidMapping.getPn(jid)) ||
+      (await this.socket.lidMapping.getLid(jid))
+    );
   }
   async resolveTokenJid(jid: string) {
-    if (isLidJid(jid)) return jid;
+    if (isLidJid(jid)) {
+      return jid;
+    }
     const lid = await this.socket.lidMapping.getLid(jid);
     return lid ?? jid;
   }
   shouldIssueNewToken(senderTimestamp: number | undefined) {
-    if (senderTimestamp === undefined) return true;
+    if (senderTimestamp === undefined) {
+      return true;
+    }
     const now = Math.floor(Date.now() / 1000);
     const currentBucket = Math.floor(now / this.TC_TOKEN_BUCKET_DURATION);
     const senderBucket = Math.floor(
@@ -82,10 +86,14 @@ export class TCToken {
     );
     return currentBucket > senderBucket;
   }
-  isExpiredToken(timestamp: string | undefined) {
-    if (timestamp === null || timestamp === undefined) return true;
+  isExpiredToken(timestamp: string | null | undefined) {
+    if (timestamp === null || timestamp === undefined) {
+      return true;
+    }
     const ts = typeof timestamp === "string" ? parseInt(timestamp) : timestamp;
-    if (isNaN(ts)) return true;
+    if (isNaN(ts)) {
+      return true;
+    }
     const now = Math.floor(Date.now() / 1000);
     const currentBucket = Math.floor(now / this.TC_TOKEN_BUCKET_DURATION);
     const cutoffBucket = currentBucket - (this.TC_TOKEN_NUM_BUCKETS - 1);
@@ -94,26 +102,39 @@ export class TCToken {
   }
   async storeFromBinaryNode(node: BinaryNode, fallbackJid: string) {
     const tokens = getChild(node, "tokens");
-    if (!tokens) return null;
+    if (!tokens) {
+      return;
+    }
     const tokenNodes = getChildren(tokens, "token");
     for (const token of tokenNodes) {
       if (
         token.attrs["type"] !== "trusted_contact" ||
         !(token.content instanceof Uint8Array)
-      )
+      ) {
         continue;
+      }
       // In notifications tokenNode.attrs.jid is your own device JID, not the sender's
-      const rawJid = jidNormalizedUser(fallbackJid || token.attrs["jid"]!);
-      if (!rawJid) continue;
-      if (isBot(rawJid)) continue;
+      const rawJid = jidNormalizedUser(
+        fallbackJid || (token.attrs["jid"] ?? ""),
+      );
+      if (!rawJid) {
+        continue;
+      }
+      if (isBot(rawJid)) {
+        continue;
+      }
       const storageJid = await this.resolveTokenJid(rawJid);
       const content = Buffer.from(token.content);
       const timestamp = token.attrs["t"];
       const incomingTs = Number(timestamp ?? 0);
-      if (!incomingTs) continue;
+      if (!incomingTs) {
+        continue;
+      }
       await this.locks.run(storageJid, async () => {
         const existing = await this.read(storageJid);
-        if (Number(existing?.timestamp ?? 0) > incomingTs) return;
+        if (Number(existing?.timestamp ?? 0) > incomingTs) {
+          return;
+        }
         await this.socket.auth.keys.set({
           tctoken: {
             [storageJid]: {
@@ -135,14 +156,19 @@ export class TCToken {
     for (let i = 0; i < tokens.length; i += RESOLVE_BATCH) {
       const batch = tokens.slice(i, i + RESOLVE_BATCH);
       const ids = await Promise.all(
-        batch.map(({ jid }) => this.resolveTokenJid(jid)),
+        batch.map(async ({ jid }) => this.resolveTokenJid(jid)),
       );
       for (const [index, { stored }] of batch.entries()) {
-        const id = ids[index]!;
+        const id = ids[index];
+        if (id === undefined) {
+          continue;
+        }
         found.set(id, merge(found.get(id), stored));
       }
     }
-    if (!found.size) return;
+    if (!found.size) {
+      return;
+    }
     const ids = [...found.keys()];
     await this.locks.runAll(ids, async () => {
       const existing = await this.socket.auth.keys.get("tctoken", ids);
@@ -163,11 +189,15 @@ export class TCToken {
     tcTokenTimestamp,
     tcTokenSenderTimestamp,
   }: HistoryTokens) {
-    if (!id || !isUserJid(id) || isBot(id)) return undefined;
+    if (!id || !isUserJid(id) || isBot(id)) {
+      return undefined;
+    }
     const timestamp = String(longToNumber(tcTokenTimestamp));
     const isUsable = !!tcToken?.length && !this.isExpiredToken(timestamp);
     const senderTimestamp = longToNumber(tcTokenSenderTimestamp) || undefined;
-    if (!isUsable && !senderTimestamp) return undefined;
+    if (!isUsable && !senderTimestamp) {
+      return undefined;
+    }
     return {
       jid: jidNormalizedUser(lidJid || id),
       stored: {
@@ -181,11 +211,15 @@ export class TCToken {
     let storageJid: string | undefined;
     try {
       const resolved = await this.resolveTokenJid(jid);
-      if (this.issuing.has(resolved)) return;
+      if (this.issuing.has(resolved)) {
+        return;
+      }
       this.issuing.add(resolved);
       storageJid = resolved;
       const known = await this.read(resolved);
-      if (!this.shouldIssueNewToken(known?.senderTimestamp)) return;
+      if (!this.shouldIssueNewToken(known?.senderTimestamp)) {
+        return;
+      }
 
       const issuerJid = (await this.resolveIssuerJid(jid, false)) ?? jid;
       const senderTimestamp = unixTimestampSeconds();
@@ -229,7 +263,9 @@ export class TCToken {
         toError(error).message,
       );
     } finally {
-      if (storageJid) this.issuing.delete(storageJid);
+      if (storageJid) {
+        this.issuing.delete(storageJid);
+      }
     }
   }
   private async read(storageJid: string) {
@@ -239,7 +275,7 @@ export class TCToken {
   async storeFromJid(jid: string, node: BinaryNode[] = []) {
     try {
       const storageJid = await this.resolveTokenJid(jid);
-      return await this.locks.run(storageJid, () =>
+      return await this.locks.run(storageJid, async () =>
         this.appendToken(storageJid, node),
       );
     } catch (error) {
@@ -276,10 +312,13 @@ export class TCToken {
   async nodesFor(jid: string): Promise<BinaryNode[] | undefined> {
     const tokens = await this.storeFromJid(jid);
     const { nctSalt } = this.socket.auth.creds;
-    if (tokens || !this.mayUseNct || !nctSalt) return tokens;
+    const mayUseNct = this.socket.props.isEnabled(NCT_SEND_PROP);
+    if (tokens || !mayUseNct || !nctSalt) {
+      return tokens;
+    }
     try {
       const lid = await this.resolveTokenJid(jid);
-      const node = this.storeNtcToken(nctSalt, lid, this.mayUseNct, false);
+      const node = this.storeNtcToken(nctSalt, lid, mayUseNct, false);
       return node && [node];
     } catch (error) {
       this.socket.logger?.warn(
@@ -291,29 +330,10 @@ export class TCToken {
     }
   }
   async storeNctSalt(nctSalt: Buffer) {
-    if (this.socket.auth.creds.nctSalt?.equals(nctSalt)) return;
-    await this.socket.updateCreds({ nctSalt });
-    void this.refreshNctGate();
-  }
-  /** asks the server whether this account may send a `<cstoken>`; never rejects */
-  async refreshNctGate() {
-    if (!this.socket.auth.creds.nctSalt?.length) return;
-    try {
-      const result = await this.socket.query({
-        tag: "iq",
-        attrs: { to: S_WHATSAPP_NET, type: "get", xmlns: "abt" },
-        content: [{ tag: "props", attrs: { protocol: "1" } }],
-      });
-      const value = getChildren(getChild(result, "props"), "prop").find(
-        ({ attrs }) => attrs["config_code"] === NCT_SEND_PROP,
-      )?.attrs["config_value"];
-      this.mayUseNct = value === "1" || value === "true" || value === "True";
-    } catch (error) {
-      this.socket.logger?.warn(
-        "[TCToken] props not fetched",
-        toError(error).message,
-      );
+    if (this.socket.auth.creds.nctSalt?.equals(nctSalt)) {
+      return;
     }
+    await this.socket.updateCreds({ nctSalt });
   }
   createNtcToken(nctSalt: Uint8Array, recipientLid: string): Uint8Array {
     return new Uint8Array(hmacSign(Buffer.from(recipientLid), nctSalt));

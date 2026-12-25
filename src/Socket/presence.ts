@@ -30,14 +30,18 @@ const userOrGroup = (jid: string) =>
   isUserJid(jid) ? jidNormalizedUser(jid) : jid;
 
 const lastSeenOf = (last: string | undefined) => {
-  if (last === undefined) return unixTimestampSeconds();
+  if (last === undefined) {
+    return unixTimestampSeconds();
+  }
   const seconds = Number(last);
   return seconds > 0 ? seconds : undefined;
 };
 
 const parsePresence = ({ attrs }: BinaryNode): PresenceUpdate | undefined => {
   const { from, type, count, last } = attrs;
-  if (!from) return undefined;
+  if (!from) {
+    return undefined;
+  }
   const isOnline = type !== "unavailable";
   if (isGroupJid(from)) {
     const online = isOnline ? Number(count) : 0;
@@ -45,7 +49,9 @@ const parsePresence = ({ attrs }: BinaryNode): PresenceUpdate | undefined => {
       ? { type: "group-online", jid: from, count: online }
       : undefined;
   }
-  if (!isUserJid(from)) return undefined;
+  if (!isUserJid(from)) {
+    return undefined;
+  }
   return {
     type: "availability",
     jid: jidNormalizedUser(from),
@@ -65,7 +71,9 @@ const stateOf = (node: BinaryNode): ChatState | undefined => {
 const parseChatState = (node: BinaryNode): PresenceUpdate | undefined => {
   const { from, participant } = node.attrs;
   const state = stateOf(node);
-  if (!from || !state) return undefined;
+  if (!from || !state) {
+    return undefined;
+  }
   const jid = userOrGroup(from);
   return {
     type: "chat-state",
@@ -76,7 +84,9 @@ const parseChatState = (node: BinaryNode): PresenceUpdate | undefined => {
 };
 
 const chatStateNode = (state: ChatState): BinaryNode => {
-  if (state === "paused") return { tag: "paused", attrs: {} };
+  if (state === "paused") {
+    return { tag: "paused", attrs: {} };
+  }
   return {
     tag: "composing",
     attrs: state === "recording" ? { media: "audio" } : {},
@@ -118,7 +128,7 @@ export class Presence {
     if (!isUserJid(chat) && !isGroupJid(chat)) {
       throw new Error(`Cannot subscribe to the presence of ${jid}`);
     }
-    await this.sock.whileOpen(() => this.sendSubscribe(chat));
+    await this.sock.whileOpen(async () => this.sendSubscribe(chat));
     this.subscribed.add(chat);
   }
 
@@ -127,9 +137,11 @@ export class Presence {
   }
 
   async restore() {
-    if (this.isOnline !== undefined) this.sendAvailability(this.isOnline);
+    if (this.isOnline !== undefined) {
+      this.sendAvailability(this.isOnline);
+    }
     await Promise.all(
-      Array.from(this.subscribed, (jid) => this.sendSubscribe(jid)),
+      Array.from(this.subscribed, async (jid) => this.sendSubscribe(jid)),
     );
   }
 
@@ -138,7 +150,9 @@ export class Presence {
       type: isOnline ? "available" : "unavailable",
     };
     const name = this.sock.auth.creds.me?.name;
-    if (name) attrs["name"] = name;
+    if (name) {
+      attrs["name"] = name;
+    }
     this.sock.sendNode({ tag: "presence", attrs });
   }
 
@@ -155,7 +169,9 @@ export class Presence {
   }
 
   private handOut(update: PresenceUpdate | undefined) {
-    if (!update || isIgnoredJid(this.sock, update.jid)) return;
+    if (!update || isIgnoredJid(this.sock, update.jid)) {
+      return;
+    }
     this.sock.emit("presence", update);
   }
 }

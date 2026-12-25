@@ -16,7 +16,7 @@ sock.onNode({ tag: "success" }, (matched) => {
   same<typeof matched, BinaryNode>(true);
   const knownAttr: string | undefined = matched.attrs["location"];
   const unknownAttr: string | undefined = matched.attrs["participant_pn"];
-  void [knownAttr, unknownAttr];
+  [knownAttr, unknownAttr];
 });
 
 sock.onNode(isPairDeviceIq, (matched) => {
@@ -33,7 +33,7 @@ sock.onNode(
 const child: BinaryNode | undefined = getChild(node, "arbitrary-child");
 const children: BinaryNode[] = getChildren(node);
 const taggedChildren: BinaryNode[] = getChildren(node, "arbitrary-child");
-void [child, children, taggedChildren];
+[child, children, taggedChildren];
 
 export const waiting: Promise<BinaryNode> = sock.waitForNode({
   tag: "success",
@@ -43,4 +43,4 @@ export const query: Promise<BinaryNode> = sock.query({
   attrs: { to: "s.whatsapp.net", type: "get", xmlns: "encrypt" },
 });
 // @ts-expect-error BinaryNode attributes must be strings
-sock.query({ tag: "iq", attrs: { id: 1 } });
+export const invalid = sock.query({ tag: "iq", attrs: { id: 1 } });

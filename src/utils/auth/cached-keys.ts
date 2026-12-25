@@ -1,4 +1,9 @@
-import type { SignalKeyStore, SignalKeyType, SignalKeyTypes } from "./login";
+import {
+  isKeyValue,
+  type SignalKeyStore,
+  type SignalKeyType,
+  type SignalKeyTypes,
+} from "./login";
 
 const CACHED_ELSEWHERE = new Set<string>([
   "device-list",
@@ -25,7 +30,9 @@ export const withCachedKeys = (
     cache.set(key, value);
     while (cache.size > maxEntries) {
       const oldest = cache.keys().next();
-      if (oldest.done) break;
+      if (oldest.done) {
+        break;
+      }
       cache.delete(oldest.value);
     }
   };
@@ -35,15 +42,17 @@ export const withCachedKeys = (
       cache.clear();
     },
     async get<T extends SignalKeyType>(type: T, ids: string[]) {
-      if (CACHED_ELSEWHERE.has(type)) return store.get(type, ids);
+      if (CACHED_ELSEWHERE.has(type)) {
+        return store.get(type, ids);
+      }
       const out = new Map<string, SignalKeyTypes[T]>();
       const missing: string[] = [];
       for (const id of ids) {
         const key = cacheKey(type, id);
-        if (cache.has(key)) {
-          const value = cache.get(key);
+        const value = cache.get(key);
+        if (isKeyValue(type, value)) {
           remember(key, value); // mark as recently used
-          out.set(id, value as SignalKeyTypes[T]);
+          out.set(id, value);
         } else {
           missing.push(id);
         }
@@ -60,11 +69,16 @@ export const withCachedKeys = (
     async set(data) {
       await store.set(data);
       for (const [type, entries] of Object.entries(data)) {
-        if (CACHED_ELSEWHERE.has(type)) continue;
+        if (CACHED_ELSEWHERE.has(type)) {
+          continue;
+        }
         for (const [id, value] of Object.entries(entries)) {
           const key = cacheKey(type, id);
-          if (value === null || value === undefined) cache.delete(key);
-          else remember(key, value);
+          if (value === null || value === undefined) {
+            cache.delete(key);
+          } else {
+            remember(key, value);
+          }
         }
       }
     },

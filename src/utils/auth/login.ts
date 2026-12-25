@@ -104,6 +104,14 @@ export interface SignalKeyTypes {
 
 export type SignalKeyType = keyof SignalKeyTypes;
 
+export const isKeyValue = <T extends SignalKeyType>(
+  type: T,
+  value: unknown,
+): value is SignalKeyTypes[T] =>
+  type === "lid-mapping"
+    ? typeof value === "string"
+    : typeof value === "object" && value !== null;
+
 export type SignalKeyData = {
   [T in SignalKeyType]?: Record<string, SignalKeyTypes[T] | null>;
 };
@@ -125,8 +133,31 @@ export interface AuthState {
   close?(): Promise<void>;
 }
 
+const CREDS_KEYS = {
+  noiseKey: true,
+  signedIdentityKey: true,
+  signedPreKey: true,
+  registrationId: true,
+  advSecretKey: true,
+  registered: true,
+  platform: true,
+  signalIdentities: true,
+  account: true,
+  me: true,
+  routingInfo: true,
+  dnsDomain: true,
+  lastAccountSyncTimestamp: true,
+  nextPreKeyId: true,
+  firstUnuploadedPreKeyId: true,
+  nctSalt: true,
+  pairing: true,
+} as const satisfies Record<keyof AuthCreds, true>;
+
+const isCredsKey = (key: string): key is keyof AuthCreds =>
+  Object.hasOwn(CREDS_KEYS, key);
+
 export const applyCreds = (creds: AuthCreds, update: Partial<AuthCreds>) => {
-  for (const key of Object.keys(update) as (keyof AuthCreds)[]) {
+  for (const key of Object.keys(update).filter(isCredsKey)) {
     switch (key) {
       case "noiseKey":
         creds.noiseKey = update.noiseKey ?? creds.noiseKey;

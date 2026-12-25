@@ -110,9 +110,15 @@ const encNode = (
   count?: number,
 ): BinaryNode => {
   const attrs: Record<string, string> = { v: "2", type };
-  if (mediaType) attrs["mediatype"] = mediaType;
-  if (isHidden) attrs["decrypt-fail"] = "hide";
-  if (count !== undefined) attrs["count"] = String(count);
+  if (mediaType) {
+    attrs["mediatype"] = mediaType;
+  }
+  if (isHidden) {
+    attrs["decrypt-fail"] = "hide";
+  }
+  if (count !== undefined) {
+    attrs["count"] = String(count);
+  }
   return { tag: "enc", attrs, content };
 };
 
@@ -188,9 +194,15 @@ export class SendingSocket {
     content: AnyMessageContent,
     opts: SendMessageOpts = {},
   ): Promise<WAMessage> {
-    if (content.delete) return this.buildDelete(jid, content.delete, opts);
-    if (content.interactive) return this.sendInteractive(jid, content, opts);
-    if (content.buttons) return this.sendButtons(jid, content, opts);
+    if (content.delete) {
+      return this.buildDelete(jid, content.delete, opts);
+    }
+    if (content.interactive) {
+      return this.sendInteractive(jid, content, opts);
+    }
+    if (content.buttons) {
+      return this.sendButtons(jid, content, opts);
+    }
     if (content.nativeButtons) {
       return this.sendInteractive(jid, fromNativeButtons(content), opts);
     }
@@ -223,7 +235,9 @@ export class SendingSocket {
   }
 
   async prepareMessageMedia(content: AnyMediaContent): Promise<proto.Message> {
-    if (!isMediaContent(content)) throw new Error("The content has no media");
+    if (!isMediaContent(content)) {
+      throw new Error("The content has no media");
+    }
     const contextInfo = buildContext({
       chat: "",
       me: "",
@@ -283,7 +297,9 @@ export class SendingSocket {
     key: MessageRef | undefined,
     opts: MessageOpts = {},
   ) {
-    if (!key?.id) throw new Error("Cannot delete message without key");
+    if (!key?.id) {
+      throw new Error("Cannot delete message without key");
+    }
     const chat = await this.chatOf(jid);
     const author = key.participant ?? key.senderJid;
     const fromMe = key.fromMe || isMe(author, this.sock.auth.creds.me);
@@ -359,7 +375,9 @@ export class SendingSocket {
     const id =
       opts.messageId ?? this.sock.messageTagGenerator.generateMessageId();
     const revokedId = revokedIdOf(message);
-    if (revokedId) this.resendable.delete(revokedId);
+    if (revokedId) {
+      this.resendable.delete(revokedId);
+    }
     const excludedUsers = new Set<string>();
     this.resendable.set(id, excludedUsers);
     let ack: BinaryNode = {
@@ -371,7 +389,7 @@ export class SendingSocket {
         chat,
         async () => {
           const content = encode(message);
-          const outgoing: Outgoing = {
+          const prepared: Outgoing = {
             id,
             chat,
             message,
@@ -380,25 +398,25 @@ export class SendingSocket {
             opts,
             reporting: this.reportingNode({ id, chat, message, content }),
           };
-          const built = await this.buildMessage(outgoing);
+          const stanza = await this.buildMessage(prepared);
           // a device may ask for it again before the server has answered
           this.recent.add(id, chat, content);
           return {
-            answer: this.sock.sendMessageNode(built.node),
-            outgoing,
-            built,
+            answer: this.sock.sendMessageNode(stanza.node),
+            outgoing: prepared,
+            built: stanza,
           };
         },
       );
       if (opts.waitForAck) {
         ack = await this.settle(chat, answer, built.phash);
         if (isOutdated(ack, built.phash)) {
-          void this.sendToMissed({
+          this.sendToMissed({
             outgoing,
             devices: built.devices,
             excludedUsers,
             ackedAt: performance.now(),
-          });
+          }).catch((error: unknown) => this.sock.reportError(error));
         } else {
           this.stopResending(id, excludedUsers);
         }
@@ -406,19 +424,19 @@ export class SendingSocket {
         void this.settle(chat, answer, built.phash)
           .then((settledAck) => {
             if (isOutdated(settledAck, built.phash)) {
-              void this.sendToMissed({
+              this.sendToMissed({
                 outgoing,
                 devices: built.devices,
                 excludedUsers,
                 ackedAt: performance.now(),
-              });
+              }).catch((error: unknown) => this.sock.reportError(error));
               return undefined;
             } else {
               this.stopResending(id, excludedUsers);
               return settledAck;
             }
           })
-          .catch((error) => {
+          .catch((error: unknown) => {
             this.stopResending(id, excludedUsers);
             this.sock.logger?.warn(
               "[SEND] cannot wait for server ACK",
@@ -436,7 +454,9 @@ export class SendingSocket {
       this.usesTcToken(chat) &&
       !normalizeMessageContent(message)?.protocolMessage
     ) {
-      void this.sock.tcTokens.issueIfNeeded(chat);
+      this.sock.tcTokens
+        .issueIfNeeded(chat)
+        .catch((error: unknown) => this.sock.reportError(error));
     }
 
     const sent: WAMessage = {
@@ -474,14 +494,20 @@ export class SendingSocket {
     } else {
       attrs["to"] = device;
       attrs["device_fanout"] = "false";
-      if (isOurs) attrs["recipient"] = chat;
+      if (isOurs) {
+        attrs["recipient"] = chat;
+      }
     }
     const content = [encNode(type, ciphertext, kind, count)];
-    if (type === "pkmsg") content.push(this.deviceIdentity());
+    if (type === "pkmsg") {
+      content.push(this.deviceIdentity());
+    }
     const reporting = isOurs
       ? undefined
       : this.reportingNode({ id, chat, message, content: encoded });
-    if (reporting) content.push(reporting);
+    if (reporting) {
+      content.push(reporting);
+    }
     this.sock.sendNode({ tag: "message", attrs, content });
   }
 
@@ -498,13 +524,17 @@ export class SendingSocket {
   /** sends what only our own devices need, such as keys; resolves if it got to any of them */
   async sendPeer(devices: readonly string[], message: proto.Message) {
     const results = await Promise.allSettled(
-      devices.map((device) => this.sendToPeer(device, message)),
+      devices.map(async (device) => this.sendToPeer(device, message)),
     );
     const failed = results.filter(({ status }) => status === "rejected");
     for (const result of failed) {
-      if (result.status !== "rejected") continue;
+      if (result.status !== "rejected") {
+        continue;
+      }
       const { message: reason } = toError(result.reason);
-      if (failed.length === results.length) throw new Error(reason);
+      if (failed.length === results.length) {
+        throw new Error(reason);
+      }
       this.sock.logger?.warn("[SEND] not sent to our device", reason);
     }
   }
@@ -512,7 +542,9 @@ export class SendingSocket {
   private async sendToPeer(device: string, message: proto.Message) {
     const failed = await this.sock.sessions.ensure([device]);
     const error = failed.get(device);
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
     const { type, ciphertext } = await this.sock.sessions.encrypt(
       device,
       encodeWAMessage(message),
@@ -520,7 +552,9 @@ export class SendingSocket {
     const content: BinaryNode[] = [
       { tag: "enc", attrs: { v: "2", type }, content: ciphertext },
     ];
-    if (type === "pkmsg") content.push(this.deviceIdentity());
+    if (type === "pkmsg") {
+      content.push(this.deviceIdentity());
+    }
     content.push({ tag: "meta", attrs: { appdata: "default" } });
     await this.sock.sendMessageNode({
       tag: "message",
@@ -537,7 +571,9 @@ export class SendingSocket {
 
   excludeFromResends(jids: readonly string[]) {
     for (const excludedUsers of this.resendable.values()) {
-      for (const jid of jids) excludedUsers.add(userOf(jid));
+      for (const jid of jids) {
+        excludedUsers.add(userOf(jid));
+      }
     }
   }
 
@@ -561,7 +597,9 @@ export class SendingSocket {
       return message;
     }
     const editedId = editedIdOf(message);
-    if (!editedId) return withMessageSecret(message);
+    if (!editedId) {
+      return withMessageSecret(message);
+    }
     const edited = await this.recent.find(editedId, chat);
     const secret = edited?.message.messageContextInfo?.messageSecret;
     return secret?.length ? withMessageSecret(message, secret) : message;
@@ -609,10 +647,14 @@ export class SendingSocket {
           }
         );
       });
-      if (!resent) return;
+      if (!resent) {
+        return;
+      }
       const ack = await resent.answer;
       this.sock.logger?.log("[SEND] sent to missed devices", id, chat);
-      if (isOutdated(ack, resent.built.phash)) await this.forgetLists(chat);
+      if (isOutdated(ack, resent.built.phash)) {
+        await this.forgetLists(chat);
+      }
     } catch (error) {
       this.sock.logger?.warn(
         "[SEND] cannot send to missed devices",
@@ -633,7 +675,9 @@ export class SendingSocket {
     const missed = [...devices].filter(
       (jid) => !reached.has(jid) && users.has(userOf(jid)),
     );
-    if (!missed.length || !this.mayResend(delivery)) return undefined;
+    if (!missed.length || !this.mayResend(delivery)) {
+      return undefined;
+    }
 
     const { me } = this.sock.auth.creds;
     const wrapped = missed.some((jid) => isMe(jid, me))
@@ -649,7 +693,9 @@ export class SendingSocket {
     const allowed = new Map(
       [...encs].filter(([jid]) => !excludedUsers.has(userOf(jid))),
     );
-    if (!allowed.size || !this.mayResend(delivery)) return undefined;
+    if (!allowed.size || !this.mayResend(delivery)) {
+      return undefined;
+    }
     return {
       node: this.messageNode(outgoing, attrs, allowed, undefined),
       phash: hashDevices(remaining),
@@ -676,7 +722,9 @@ export class SendingSocket {
   }
 
   private stopResending(id: string, excludedUsers: ReadonlySet<string>) {
-    if (this.resendable.get(id) === excludedUsers) this.resendable.delete(id);
+    if (this.resendable.get(id) === excludedUsers) {
+      this.resendable.delete(id);
+    }
   }
 
   private async settle(
@@ -693,13 +741,17 @@ export class SendingSocket {
       await this.keyHolders.save(chat);
       return ack;
     } catch (error) {
-      if (isGroupJid(chat)) await this.keyHolders.forget(chat);
-      if (error instanceof MessageRefusedError) await this.forgetLists(chat);
+      if (isGroupJid(chat)) {
+        await this.keyHolders.forget(chat);
+      }
+      if (error instanceof MessageRefusedError) {
+        await this.forgetLists(chat);
+      }
       throw error;
     }
   }
 
-  private buildMessage(outgoing: Outgoing): Promise<Built> {
+  private async buildMessage(outgoing: Outgoing): Promise<Built> {
     return isGroupJid(outgoing.chat)
       ? this.buildGroupMessage(outgoing)
       : this.buildPrivateMessage(outgoing);
@@ -840,11 +892,16 @@ export class SendingSocket {
       const encrypted = await this.sock.sessions.encryptMany(items);
       for (const [index, { jid }] of ready.entries()) {
         const result = encrypted[index] ?? new Error("No result");
-        if (result instanceof Error) failed.set(jid, result);
-        else encs.set(jid, encNode(result.type, result.ciphertext, kind));
+        if (result instanceof Error) {
+          failed.set(jid, result);
+        } else {
+          encs.set(jid, encNode(result.type, result.ciphertext, kind));
+        }
       }
     } catch (error) {
-      for (const { jid } of ready) failed.set(jid, toError(error));
+      for (const { jid } of ready) {
+        failed.set(jid, toError(error));
+      }
     }
     for (const [jid, error] of failed) {
       this.sock.logger?.warn("[SEND] left out", jid, error.message);
@@ -859,11 +916,15 @@ export class SendingSocket {
   ): ReadonlySet<string> {
     const deleted = new Set<string>();
     for (const [jid, error] of failed) {
-      if (error instanceof DeletedDeviceError) deleted.add(jid);
+      if (error instanceof DeletedDeviceError) {
+        deleted.add(jid);
+      }
     }
-    if (!deleted.size) return devices;
+    if (!deleted.size) {
+      return devices;
+    }
     // the message doesn't wait for the lists
-    this.sock.devices.refresh([...deleted]).catch((error) => {
+    this.sock.devices.refresh([...deleted]).catch((error: unknown) => {
       this.sock.logger?.warn(
         "[SEND] cannot refresh device lists",
         toError(error).message,
@@ -891,11 +952,15 @@ export class SendingSocket {
         })),
       });
     }
-    if (groupEnc) content.push(groupEnc);
+    if (groupEnc) {
+      content.push(groupEnc);
+    }
     if ([...encs.values()].some(({ attrs }) => attrs["type"] === "pkmsg")) {
       content.push(this.deviceIdentity());
     }
-    if (reporting) content.push(reporting);
+    if (reporting) {
+      content.push(reporting);
+    }
     if (opts.shouldIncludeBizNodes) {
       content.push(
         getBizBinaryNode(normalizeMessageContent(message) ?? message),
@@ -917,7 +982,9 @@ export class SendingSocket {
 
   private deviceIdentity(): BinaryNode {
     const { account } = this.sock.auth.creds;
-    if (!account) throw new Error("Cannot send messages before pairing");
+    if (!account) {
+      throw new Error("Cannot send messages before pairing");
+    }
     return {
       tag: "device-identity",
       attrs: {},
@@ -927,25 +994,37 @@ export class SendingSocket {
 
   private async chatOf(jid: string): Promise<string> {
     const { me } = this.sock.auth.creds;
-    if (!me) throw new Error("Cannot send messages before login");
-    if (isGroupJid(jid)) return jid;
+    if (!me) {
+      throw new Error("Cannot send messages before login");
+    }
+    if (isGroupJid(jid)) {
+      return jid;
+    }
     const normalized = jidNormalizedUser(jid);
     const user = jidDecode(normalized)?.user;
     if (!user || !isUserJid(normalized)) {
       throw new Error(`Cannot send messages to ${jid}`);
     }
-    if (!isLidJid(normalized)) return jidEncode(user, S_WHATSAPP_NET);
+    if (!isLidJid(normalized)) {
+      return jidEncode(user, S_WHATSAPP_NET);
+    }
     const lid = jidEncode(user, LID_SERVER);
-    if (me.lid) return lid;
+    if (me.lid) {
+      return lid;
+    }
     const pn = await this.sock.lidMapping.getPn(lid);
-    if (!pn) throw new Error(`Cannot send to ${jid}: our own LID is unknown`);
+    if (!pn) {
+      throw new Error(`Cannot send to ${jid}: our own LID is unknown`);
+    }
     return pn;
   }
 
   private ownAddress(byLid: boolean) {
     const { me } = this.sock.auth.creds;
     const user = jidDecode(byLid ? me?.lid : me?.id)?.user;
-    if (!user) throw new Error(`Our own ${byLid ? "LID" : "JID"} is unknown`);
+    if (!user) {
+      throw new Error(`Our own ${byLid ? "LID" : "JID"} is unknown`);
+    }
     const server = byLid ? LID_SERVER : S_WHATSAPP_NET;
     return {
       user: jidEncode(user, server),

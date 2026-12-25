@@ -77,7 +77,9 @@ const uintOf = function* (bytes: Uint8Array) {
 };
 
 const toChunks = (media: MediaStream) => {
-  if (media instanceof Uint8Array) return uintOf(media);
+  if (media instanceof Uint8Array) {
+    return uintOf(media);
+  }
   return media instanceof Blob ? media.stream() : media;
 };
 
@@ -87,7 +89,9 @@ export const readMedia = async (media: MediaStream, maxBytes: number) => {
   let size = 0;
   for await (const chunk of toChunks(media)) {
     size += chunk.length;
-    if (size > maxBytes) throw new Error(`Media exceeds ${maxBytes} bytes`);
+    if (size > maxBytes) {
+      throw new Error(`Media exceeds ${maxBytes} bytes`);
+    }
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, size);
@@ -106,8 +110,12 @@ export const decryptMedia = (
   { mediaKey, fileSha256, fileEncSha256 }: EncryptedMedia,
   type: MediaType,
 ) => {
-  if (mediaKey?.length !== 32) throw new Error("Invalid media key");
-  if (encrypted.length <= MAC_LENGTH) throw new Error("Media is too short");
+  if (mediaKey?.length !== 32) {
+    throw new Error("Invalid media key");
+  }
+  if (encrypted.length <= MAC_LENGTH) {
+    throw new Error("Media is too short");
+  }
   if (fileEncSha256?.length && !matchesSha256(encrypted, fileEncSha256)) {
     throw new Error("Encrypted media hash mismatch");
   }
@@ -149,7 +157,9 @@ const fetchMedia = async (
   signal: AbortSignal,
   proxy: string | undefined,
 ) => {
-  if (!directPath?.startsWith("/")) throw new Error("Invalid media path");
+  if (!directPath?.startsWith("/")) {
+    throw new Error("Invalid media path");
+  }
   const response = await fetch(`${MEDIA_HOST}${directPath}`, {
     headers: { Origin: WA_ORIGIN },
     signal,
@@ -179,7 +189,7 @@ export const downloadMedia = async (
   );
 };
 
-export const inflateMedia = (
+export const inflateMedia = async (
   data: Uint8Array,
   maxOutputLength = MAX_INFLATED_BYTES,
 ) => inflateAsync(data, { chunkSize: INFLATE_CHUNK_BYTES, maxOutputLength });
@@ -222,11 +232,15 @@ const decryptChunks = async function* (
     const data = Buffer.concat([tail, chunk]);
     const end = Math.max(data.length - MAC_LENGTH, 0);
     tail = data.subarray(end);
-    if (!end) continue;
+    if (!end) {
+      continue;
+    }
     const ciphertext = data.subarray(0, end);
     mac.update(ciphertext);
     const plaintext = decipher.update(ciphertext);
-    if (!plaintext.length) continue;
+    if (!plaintext.length) {
+      continue;
+    }
     plainHash.update(plaintext);
     yield plaintext;
   }
@@ -244,7 +258,9 @@ const decryptChunks = async function* (
   ) {
     throw new Error("Media hash mismatch");
   }
-  if (last.length) yield last;
+  if (last.length) {
+    yield last;
+  }
 };
 
 export interface DownloadOptions {
@@ -258,7 +274,9 @@ export const downloadMediaStream = async (
   { signal, proxy }: DownloadOptions = {},
 ): Promise<ReadableStream<Uint8Array>> => {
   const { mediaKey } = media;
-  if (mediaKey?.length !== 32) throw new Error("Invalid media key");
+  if (mediaKey?.length !== 32) {
+    throw new Error("Invalid media key");
+  }
 
   const abort = new AbortController();
   const orStalled = async <T>(answer: Promise<T>) => {
@@ -290,8 +308,11 @@ export const downloadMediaStream = async (
     {
       async pull(controller) {
         const { done, value } = await orStalled(chunks.next());
-        if (done) controller.close();
-        else controller.enqueue(value);
+        if (done) {
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
       },
       cancel() {
         abort.abort();
@@ -332,13 +353,17 @@ export const encryptMediaToFile = async (
       fileLength += chunk.length;
       plainHash.update(chunk);
       const encrypted = cipher.update(chunk);
-      if (!encrypted.length) continue;
+      if (!encrypted.length) {
+        continue;
+      }
       mac.update(encrypted);
       encHash.update(encrypted);
       encLength += encrypted.length;
       yield encrypted;
     }
-    if (!fileLength) throw new Error("Cannot send empty media");
+    if (!fileLength) {
+      throw new Error("Cannot send empty media");
+    }
     const last = cipher.final();
     const tag = mac.update(last).digest().subarray(0, MAC_LENGTH);
     const end = Buffer.concat([last, tag]);
@@ -358,4 +383,24 @@ export const encryptMediaToFile = async (
     fileLength,
     encLength,
   };
+};
+const toUint8Array = async (media: MediaStream) => {
+  if (media instanceof Uint8Array) {
+    return media;
+  }
+  if (media instanceof Blob) {
+    return new Uint8Array(await media.arrayBuffer());
+  }
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of media) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+};
+
+export const profilePicture = async (media: MediaStream) => {
+  const final = await toUint8Array(media);
+  const { Transformer } = await import("@napi-rs/image");
+  const image = new Transformer(final);
+  return image.resize(640, 640).jpeg(50);
 };

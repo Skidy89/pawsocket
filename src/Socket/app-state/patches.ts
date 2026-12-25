@@ -39,12 +39,16 @@ const keyOf = (
   keyId: proto.KeyId | undefined,
 ): AppStateKey => {
   const key = keys.get(keyId?.id?.toString("hex") ?? "");
-  if (!key) throw new AppStateError("App state data without its key");
+  if (!key) {
+    throw new AppStateError("App state data without its key");
+  }
   return key;
 };
 
 const toOperation = (operation: proto.SyncdMutation_SyncdOperation = SET) => {
-  if (operation === SET || operation === REMOVE) return operation;
+  if (operation === SET || operation === REMOVE) {
+    return operation;
+  }
   throw new AppStateError(`Unknown app state operation ${operation}`);
 };
 
@@ -63,8 +67,11 @@ const advance = async (
   const sets = new Map<string, EncryptedMutation>();
   const entries = new Map<string, AppStateEntry | null>();
   for (const mutation of mutations) {
-    if (mutation.operation === SET) sets.set(mutation.indexMac, mutation);
-    else entries.set(mutation.indexMac, null);
+    if (mutation.operation === SET) {
+      sets.set(mutation.indexMac, mutation);
+    } else {
+      entries.set(mutation.indexMac, null);
+    }
   }
   for (const [indexMac, mutation] of sets) {
     entries.set(indexMac, toEntry(mutation, current.generation));
@@ -74,7 +81,9 @@ const advance = async (
     removed.push(Buffer.from(entry.valueMac, "base64"));
   }
   const added: Buffer[] = [];
-  for (const mutation of sets.values()) added.push(mutation.valueMac);
+  for (const mutation of sets.values()) {
+    added.push(mutation.valueMac);
+  }
   const hash = updateHash(hashOf(current), removed, added);
   return {
     hash,
@@ -187,7 +196,9 @@ export const findEntry = async (
   const stored = await store.entries(collection, current, macs);
   for (const [position, key] of keys.entries()) {
     const entry = stored.get(macs[position] ?? "");
-    if (entry) return { key, entry };
+    if (entry) {
+      return { key, entry };
+    }
   }
   return undefined;
 };
@@ -218,7 +229,6 @@ export const buildPatch = async (
   const keys = await store.allKeys();
   const mutations: EncryptedMutation[] = [];
   for (const change of changes) {
-    // eslint-disable-next-line no-await-in-loop
     const stored = await findEntry(
       store,
       collection,
@@ -227,13 +237,17 @@ export const buildPatch = async (
       change.index,
     );
     const isRemoval = change.operation === REMOVE;
-    if (!isRemoval) mutations.push(encryptMutation(key, change));
+    if (!isRemoval) {
+      mutations.push(encryptMutation(key, change));
+    }
     // set with another key, it has another index MAC: the old one has to go
     if (stored && (isRemoval || stored.key.id !== key.id)) {
       mutations.push(removalOf(change.index, stored));
     }
   }
-  if (!mutations.length) return undefined;
+  if (!mutations.length) {
+    return undefined;
+  }
 
   const step = await advance(store, collection, current, mutations);
   const { version } = step.version;

@@ -10,11 +10,15 @@ export const makeMemoryMessageStore = (maxMessages: number): MessageStore => {
 
   const remove = (key: string) => {
     const row = rows.get(key);
-    if (!row) return;
+    if (!row) {
+      return;
+    }
     rows.delete(key);
     const keys = byId.get(row.id);
     keys?.delete(key);
-    if (!keys?.size) byId.delete(row.id);
+    if (!keys?.size) {
+      byId.delete(row.id);
+    }
   };
 
   const add = (row: MessageRow) => {
@@ -22,18 +26,27 @@ export const makeMemoryMessageStore = (maxMessages: number): MessageStore => {
     remove(key);
     rows.set(key, row);
     const keys = byId.get(row.id);
-    if (keys) keys.add(key);
-    else byId.set(row.id, new Set([key]));
-    if (rows.size <= maxMessages) return;
+    if (keys) {
+      keys.add(key);
+    } else {
+      byId.set(row.id, new Set([key]));
+    }
+    if (rows.size <= maxMessages) {
+      return;
+    }
     const oldest = rows.keys().next();
-    if (!oldest.done) remove(oldest.value);
+    if (!oldest.done) {
+      remove(oldest.value);
+    }
   };
 
   return {
     async save(messages) {
       for (const message of messages) {
         const row = toRow(message);
-        if (row) add(row);
+        if (row) {
+          add(row);
+        }
       }
     },
     async find(id) {
@@ -45,7 +58,7 @@ export const makeMemoryMessageStore = (maxMessages: number): MessageStore => {
     async list(chats, { limit = DEFAULT_LIST_LIMIT, before = Infinity } = {}) {
       return [...rows.values()]
         .filter((row) => chats.includes(row.chat) && row.timestamp < before)
-        .sort((a, b) => b.timestamp - a.timestamp)
+        .toSorted((a, b) => b.timestamp - a.timestamp)
         .slice(0, limit)
         .map(({ value }) => fromValue(value));
     },

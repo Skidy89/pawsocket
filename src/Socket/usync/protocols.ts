@@ -122,7 +122,9 @@ export const botProfileProtocol = (): USyncProtocol => ({
 export const featuresProtocol = (
   features: readonly FeatureName[],
 ): USyncProtocol => {
-  if (!features.length) throw new Error("USync needs at least one feature");
+  if (!features.length) {
+    throw new Error("USync needs at least one feature");
+  }
   return {
     name: "feature",
     query: toNode(

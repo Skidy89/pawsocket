@@ -42,14 +42,20 @@ export const appStateRemoval = (
 });
 
 const participantOf = (chat: string, key: MessageRef) => {
-  if (!isGroupJid(chat) || key.fromMe) return undefined;
+  if (!isGroupJid(chat) || key.fromMe) {
+    return undefined;
+  }
   const author = key.participant ?? key.senderJid;
-  if (!author) throw new Error("A group message needs its participant");
+  if (!author) {
+    throw new Error("A group message needs its participant");
+  }
   return jidNormalizedUser(author);
 };
 
 export const messageIndex = (chat: string, key: MessageRef) => {
-  if (!key.id) throw new Error("A message needs its id");
+  if (!key.id) {
+    throw new Error("A message needs its id");
+  }
   return [
     chat,
     key.id,
@@ -80,6 +86,8 @@ export const messageRange = (
       timestamp: Long.fromNumber(seconds),
     });
   }
-  if (!messages.length) throw new Error("The last message is missing");
+  if (!messages.length) {
+    throw new Error("The last message is missing");
+  }
   return { lastMessageTimestamp: Long.fromNumber(newest), messages };
 };

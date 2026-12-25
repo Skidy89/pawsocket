@@ -49,18 +49,28 @@ export class MessageArchive {
   }
 
   async add(messages: readonly WAMessage[]) {
-    if (!messages.length) return;
-    for (const message of messages) this.secrets.remember(message);
+    if (!messages.length) {
+      return;
+    }
+    for (const message of messages) {
+      this.secrets.remember(message);
+    }
     try {
       await this.store?.save(messages);
     } catch (error) {
       this.sock.reportError(error);
     }
-    for (const { key } of messages) if (key?.id) this.onAdded(key.id);
+    for (const { key } of messages) {
+      if (key?.id) {
+        this.onAdded(key.id);
+      }
+    }
   }
 
   async get(chat: string, id: string): Promise<WAMessage | undefined> {
-    if (!this.store) return undefined;
+    if (!this.store) {
+      return undefined;
+    }
     const chats = await this.addressesOf(chat);
     const found = await this.store.find(id);
     return found.find(({ key }) => chats.includes(key?.remoteJid ?? ""));
@@ -70,13 +80,17 @@ export class MessageArchive {
     chat: string,
     options?: ListMessagesOptions,
   ): Promise<WAMessage[]> {
-    if (!this.store) return [];
+    if (!this.store) {
+      return [];
+    }
     return this.store.list(await this.addressesOf(chat), options);
   }
 
   async botSecrets(id: string): Promise<readonly Buffer[]> {
     const known = this.secrets.get(id);
-    if (known.length || !this.store) return known;
+    if (known.length || !this.store) {
+      return known;
+    }
     for (const message of await this.store.find(id)) {
       this.secrets.remember(message);
     }

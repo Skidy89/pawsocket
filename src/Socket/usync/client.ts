@@ -42,7 +42,9 @@ const failOn = (errors: USyncResult["errors"], name: USyncProtocolName) => {
 const toPhone = (phone: string) => `+${phone.replaceAll(/\D/g, "")}`;
 
 const pairsOf = ({ id, lid, pn, business }: USyncEntry): LidPnPair[] => {
-  if (isPnJid(id)) return id && lid ? [{ lid, pn: id }] : [];
+  if (isPnJid(id)) {
+    return id && lid ? [{ lid, pn: id }] : [];
+  }
   const number = pn ?? business?.pn;
   return id && isLidJid(id) && number ? [{ lid: id, pn: number }] : [];
 };
@@ -58,7 +60,9 @@ const toDeviceJids = (
   for (const device of devices?.deviceList ?? []) {
     const isIndexed =
       device.id === 0 || device.isHosted || device.keyIndex !== undefined;
-    if (onlyIndexed && !isIndexed) continue;
+    if (onlyIndexed && !isIndexed) {
+      continue;
+    }
     jids.push(jidEncode(user, device.isHosted ? hosted : server, device.id));
   }
   return jids;
@@ -89,7 +93,9 @@ export class USync {
   async getLids(pns: readonly string[]): Promise<Map<string, string>> {
     const lids = new Map<string, string>();
     const ids = normalizeAll(pns);
-    if (!ids.length) return lids;
+    if (!ids.length) {
+      return lids;
+    }
     const { errors, list } = await this.execute(
       new USyncQuery()
         .withContext("background")
@@ -97,7 +103,11 @@ export class USync {
         .withUsers(ids),
     );
     failOn(errors, "lid");
-    for (const { id, lid } of list) if (id && lid) lids.set(id, lid);
+    for (const { id, lid } of list) {
+      if (id && lid) {
+        lids.set(id, lid);
+      }
+    }
     return lids;
   }
 
@@ -108,7 +118,9 @@ export class USync {
   ): Promise<Map<string, string[]>> {
     const devices = new Map<string, string[]>();
     const ids = normalizeAll(jids);
-    if (!ids.length) return devices;
+    if (!ids.length) {
+      return devices;
+    }
     const { errors, list } = await this.execute(
       new USyncQuery()
         .withContext(context)
@@ -132,7 +144,9 @@ export class USync {
     users: readonly USyncUser[],
   ): Promise<Map<string, DeviceList>> {
     const lists = new Map<string, DeviceList>();
-    if (!users.length) return lists;
+    if (!users.length) {
+      return lists;
+    }
     const query = new USyncQuery()
       .withContext("message")
       .withDeviceProtocol()
@@ -140,14 +154,20 @@ export class USync {
     const hashed = new Set<string>();
     for (const user of users) {
       query.withUser(user);
-      if (user.id && user.deviceHash !== undefined) hashed.add(user.id);
+      if (user.id && user.deviceHash !== undefined) {
+        hashed.add(user.id);
+      }
     }
     const { errors, list } = await this.execute(query);
     failOn(errors, "devices");
     const checkedAt = unixTimestampSeconds();
     for (const { id, devices } of list) {
-      if (!id || !devices) continue;
-      if (!devices.deviceList?.length && hashed.has(id)) continue;
+      if (!id || !devices) {
+        continue;
+      }
+      if (!devices.deviceList?.length && hashed.has(id)) {
+        continue;
+      }
       lists.set(id, {
         devices: toDeviceJids(id, devices, true),
         ts: devices.keyIndex?.ts,
@@ -159,13 +179,17 @@ export class USync {
   }
 
   async findPhones(phones: readonly string[]): Promise<USyncEntry[]> {
-    if (!phones.length) return [];
+    if (!phones.length) {
+      return [];
+    }
     const query = new USyncQuery()
       .withContactProtocol("lid")
       .withBusinessProtocol()
       .withDisappearingModeProtocol()
       .withUsernameProtocol();
-    for (const phone of phones) query.withUser({ phone: toPhone(phone) });
+    for (const phone of phones) {
+      query.withUser({ phone: toPhone(phone) });
+    }
     return this.findContacts(query);
   }
 
@@ -189,17 +213,19 @@ export class USync {
     const ids = normalizeAll(jids);
     const entries: USyncEntry[] = [];
     for (let start = 0; start < ids.length; start += CONTACTS_PER_QUERY) {
-      const query = await this.buildContactSync(
+      const query = await this.buildContactQuery(
         ids.slice(start, start + CONTACTS_PER_QUERY),
         mode,
       );
       const { list } = await this.executeWithRetry(query);
-      for (const entry of list) entries.push(entry);
+      for (const entry of list) {
+        entries.push(entry);
+      }
     }
     return entries;
   }
 
-  private async buildContactSync(ids: readonly string[], mode: USyncMode) {
+  private async buildContactQuery(ids: readonly string[], mode: USyncMode) {
     const query = new USyncQuery()
       .withContext("background")
       .withMode(mode)
@@ -210,7 +236,7 @@ export class USync {
       .withLidProtocol()
       .withUsernameProtocol();
     const lids = await Promise.all(
-      ids.map((id) => this.sock.lidMapping.getLid(id)),
+      ids.map(async (id) => this.sock.lidMapping.getLid(id)),
     );
     for (const [index, id] of ids.entries()) {
       query.withUser({ id, lid: lids[index] });

@@ -1,5 +1,6 @@
 import {
   initAuthCreds,
+  isKeyValue,
   type AuthState,
   type SignalKeyType,
   type SignalKeyTypes,
@@ -16,17 +17,25 @@ export const makeMemoryAuthState = (): AuthState => {
         const out = new Map<string, SignalKeyTypes[T]>();
         for (const id of ids) {
           const value = bucket?.get(id);
-          if (value !== undefined) out.set(id, value as SignalKeyTypes[T]);
+          if (isKeyValue(type, value)) {
+            out.set(id, value);
+          }
         }
         return out;
       },
       async set(data) {
         for (const [type, entries] of Object.entries(data)) {
           let bucket = keys.get(type);
-          if (!bucket) keys.set(type, (bucket = new Map()));
+          if (!bucket) {
+            bucket = new Map<string, unknown>();
+            keys.set(type, bucket);
+          }
           for (const [id, value] of Object.entries(entries)) {
-            if (value === null || value === undefined) bucket.delete(id);
-            else bucket.set(id, value);
+            if (value === null || value === undefined) {
+              bucket.delete(id);
+            } else {
+              bucket.set(id, value);
+            }
           }
         }
       },

@@ -19,7 +19,7 @@ export const hashDevices = (jids: Iterable<string>) => {
   const names = Array.from(jids, (jid) => {
     const { user = "", device = 0, server = "" } = jidDecode(jid) ?? {};
     return `${user}.0:${device}@${server}`;
-  }).sort();
+  }).toSorted();
   const hash = sha256(Buffer.from(names.join("")));
   return `2:${hash.subarray(0, 6).toString("base64")}`;
 };
@@ -28,8 +28,12 @@ const needsRefresh = (
   { devices, ts, expectedTs, checkedAt }: DeviceList,
   now: number,
 ) => {
-  if (now - checkedAt < DAY_SECONDS) return false;
-  if (expectedTs !== undefined && expectedTs > (ts ?? 0)) return true;
+  if (now - checkedAt < DAY_SECONDS) {
+    return false;
+  }
+  if (expectedTs !== undefined && expectedTs > (ts ?? 0)) {
+    return true;
+  }
   const since =
     devices.length > 1 ? Math.min(ts ?? checkedAt, checkedAt) : checkedAt;
   return now - since >= REFRESH_AFTER_SECONDS;
@@ -45,8 +49,8 @@ export class DeviceLists {
       ? new SavedCache<DeviceList>({
           max: MAX_CACHED_USERS,
           storage: {
-            read: (ids) => keys.get("device-list", ids),
-            write: (records) =>
+            read: async (ids) => keys.get("device-list", ids),
+            write: async (records) =>
               keys.set({ "device-list": Object.fromEntries(records) }),
           },
           onError: (error) => sock.reportError(error),
@@ -69,32 +73,43 @@ export class DeviceLists {
         continue;
       }
       const lookup = this.pending.get(user);
-      if (lookup) waiting.set(user, lookup);
-      else missing.push(user);
+      if (lookup) {
+        waiting.set(user, lookup);
+      } else {
+        missing.push(user);
+      }
     }
     if (missing.length) {
       const lookup = this.lookUp(missing, known);
-      for (const user of missing) waiting.set(user, lookup);
+      for (const user of missing) {
+        waiting.set(user, lookup);
+      }
     }
     await Promise.all(new Set(waiting.values()));
     await Promise.all(
       Array.from(waiting, async ([user, lookup]) => {
         const list = (await lookup).get(user);
-        if (list) lists.set(user, list.devices);
+        if (list) {
+          lists.set(user, list.devices);
+        }
       }),
     );
     return lists;
   }
 
   async invalidate(jids: readonly string[]) {
-    for (const jid of jids) this.forget(jidNormalizedUser(jid));
+    for (const jid of jids) {
+      this.forget(jidNormalizedUser(jid));
+    }
     await this.cache?.flush();
   }
 
   /** asks for these users' lists again, in full, if they are kept at all */
   async refresh(jids: readonly string[]) {
     await this.invalidate(jids);
-    if (this.cache) await this.get(jids);
+    if (this.cache) {
+      await this.get(jids);
+    }
   }
 
   async remove(
@@ -103,9 +118,13 @@ export class DeviceLists {
     ts: number | undefined,
   ) {
     const users = jids.map(jidNormalizedUser);
-    for (const user of users) this.pending.delete(user);
+    for (const user of users) {
+      this.pending.delete(user);
+    }
     const { cache } = this;
-    if (!cache) return;
+    if (!cache) {
+      return;
+    }
     const known = await cache.getMany(users);
     const removed = new Set(devices.map((jid) => jidDecode(jid)?.device ?? 0));
     for (const user of users) {
@@ -150,7 +169,7 @@ export class DeviceLists {
     this.cache?.delete(user);
   }
 
-  private lookUp(
+  private async lookUp(
     users: readonly string[],
     known: ReadonlyMap<string, DeviceList>,
   ): DeviceLookup {
@@ -166,10 +185,14 @@ export class DeviceLists {
       })
       .finally(() => {
         for (const user of users) {
-          if (this.pending.get(user) === lookup) this.pending.delete(user);
+          if (this.pending.get(user) === lookup) {
+            this.pending.delete(user);
+          }
         }
       });
-    for (const user of users) this.pending.set(user, lookup);
+    for (const user of users) {
+      this.pending.set(user, lookup);
+    }
     return lookup;
   }
 
@@ -193,7 +216,9 @@ export class DeviceLists {
       const full = await this.sock.usync.getDeviceLists(
         unanswered.map((id) => ({ id })),
       );
-      for (const [id, list] of full) lists.set(id, list);
+      for (const [id, list] of full) {
+        lists.set(id, list);
+      }
     }
     return lists;
   }

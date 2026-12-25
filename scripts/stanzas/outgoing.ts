@@ -47,7 +47,9 @@ export class OutgoingParser {
     const shape = this.callExport(module, name, []);
     const { id } = shape.attrs;
     // query() gives an iq its id
-    if (shape.tag === "iq" && id) shape.attrs["id"] = { ...id, optional: true };
+    if (shape.tag === "iq" && id) {
+      shape.attrs["id"] = { ...id, optional: true };
+    }
     return shape;
   }
 
@@ -69,9 +71,12 @@ export class OutgoingParser {
       for (const statement of fn.body.body) {
         if (statement.type === "VariableDeclaration") {
           for (const { id, init } of statement.declarations) {
-            if (id.type !== "Identifier")
+            if (id.type !== "Identifier") {
               throw new Error(`unexpected ${id.type}`);
-            if (init) scope.variables.set(id.name, this.evaluate(scope, init));
+            }
+            if (init) {
+              scope.variables.set(id.name, this.evaluate(scope, init));
+            }
           }
         } else if (
           statement.type === "IfStatement" &&
@@ -85,14 +90,18 @@ export class OutgoingParser {
           throw new Error(`unexpected ${statement.type}`);
         }
       }
-      if (!branches.length) throw new Error("a builder that returns nothing");
+      if (!branches.length) {
+        throw new Error("a builder that returns nothing");
+      }
       return mergeAny(branches);
     });
   }
 
   private nodeFrom(scope: Scope, expression: Argument | null | undefined) {
     const value = expression ? this.evaluate(scope, expression) : undefined;
-    if (value?.kind !== "node") throw new Error("expected a node");
+    if (value?.kind !== "node") {
+      throw new Error("expected a node");
+    }
     return value.shape;
   }
 
@@ -115,7 +124,9 @@ export class OutgoingParser {
         return this.evaluate(scope, expression.expression);
       case "CallExpression": {
         const imported = importedModule(expression);
-        if (imported) return { kind: "module", name: imported };
+        if (imported) {
+          return { kind: "module", name: imported };
+        }
         const { callee, arguments: args } = expression;
         if (callee.type === "Identifier") {
           return node(this.callLocal(scope, callee, args));
@@ -140,7 +151,9 @@ export class OutgoingParser {
       callee.type === "Identifier"
         ? scope.module.functions.get(callee.name)
         : undefined;
-    if (!fn) throw new Error("call to an unknown function");
+    if (!fn) {
+      throw new Error("call to an unknown function");
+    }
     return this.call(
       scope.module,
       fn,
@@ -196,7 +209,9 @@ export class OutgoingParser {
   ): Shape {
     if (reference?.type === "Identifier") {
       const fn = scope.module.functions.get(reference.name);
-      if (fn) return this.call(scope.module, fn, args);
+      if (fn) {
+        return this.call(scope.module, fn, args);
+      }
     }
     if (reference?.type === "MemberExpression") {
       const moduleName = importedModule(reference.object);
@@ -221,9 +236,13 @@ export class OutgoingParser {
     }
     return children.reduce((parent, argument) => {
       const child = this.evaluate(scope, argument);
-      if (child?.kind === "nothing") return parent;
+      if (child?.kind === "nothing") {
+        return parent;
+      }
       // data passed in by the caller
-      if (child?.kind !== "node") return { ...parent, content: true };
+      if (child?.kind !== "node") {
+        return { ...parent, content: true };
+      }
       const { shape: childShape, optional } = child;
       return mergeAll(parent, {
         ...newShape(),
@@ -258,7 +277,9 @@ export class OutgoingParser {
     if (value.type === "Literal") {
       return { optional: false, values: [String(value.value)] };
     }
-    if (value.type === "Identifier") return anything;
+    if (value.type === "Identifier") {
+      return anything;
+    }
     if (
       value.type === "MemberExpression" &&
       importedModule(value.object) === "WAWap" &&
@@ -272,7 +293,9 @@ export class OutgoingParser {
     ) {
       const moduleName = importedModule(value.callee.object);
       const name = propertyName(value.callee);
-      if (moduleName === "WAWap") return anything;
+      if (moduleName === "WAWap") {
+        return anything;
+      }
       if (moduleName === "WASmaxAttrs" && name === "OPTIONAL") {
         return { optional: true, values: null };
       }

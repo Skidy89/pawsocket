@@ -11,7 +11,7 @@ export class Pairing {
 
   register() {
     this.sock.onNode(isPairDeviceIq, (node) => this.onPairDevice(node));
-    this.sock.onNode(isPairSuccessIq, (node) => this.onPairSuccess(node));
+    this.sock.onNode(isPairSuccessIq, async (node) => this.onPairSuccess(node));
   }
 
   stop() {
@@ -24,7 +24,9 @@ export class Pairing {
     this.sock.sendNode(iqResult(node));
     this.stop();
     // someone may be typing a code in
-    if (this.sock.pairingCode.resume()) return;
+    if (this.sock.pairingCode.resume()) {
+      return;
+    }
     const { auth, config } = this.sock;
     this.qrRotation = rotateQrs(
       getPairDeviceRefs(node),
@@ -33,7 +35,9 @@ export class Pairing {
       {
         firstMs: config.qrFirstTimeoutMs,
         nextMs: config.qrTimeoutMs,
-        onQr: (qr) => this.sock.emit("qr", qr),
+        onQr: (qr) => {
+          this.sock.emit("qr", qr);
+        },
         onExhausted: () => this.sock.abandonPairing(4408, "QR refs exhausted"),
       },
     );

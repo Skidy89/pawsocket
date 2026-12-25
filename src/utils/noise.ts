@@ -25,7 +25,9 @@ export const NOISE_WA_HEADER = Buffer.from([87, 65, 6, 3]);
 const MAX_FRAME_LENGTH = 0xffffff;
 
 export const buildIntroHeader = (routingInfo?: Uint8Array) => {
-  if (!routingInfo?.length) return NOISE_WA_HEADER;
+  if (!routingInfo?.length) {
+    return NOISE_WA_HEADER;
+  }
   if (routingInfo.length > MAX_FRAME_LENGTH) {
     throw new Error(`Routing info too large: ${routingInfo.length} bytes`);
   }
@@ -62,9 +64,13 @@ export class FrameReader {
   }
 
   next(): Buffer | undefined {
-    if (this.buffer.length < 3) return undefined;
+    if (this.buffer.length < 3) {
+      return undefined;
+    }
     const length = this.buffer.readUIntBE(0, 3);
-    if (this.buffer.length < 3 + length) return undefined;
+    if (this.buffer.length < 3 + length) {
+      return undefined;
+    }
     const frame = this.buffer.subarray(3, 3 + length);
     this.buffer = this.buffer.subarray(3 + length);
     return frame;
@@ -112,8 +118,9 @@ export class NoiseSocket {
     this.check();
     const plaintext = encodeBinaryNodeInto(node);
     const length = plaintext.length + TAG_LENGTH;
-    if (length > MAX_FRAME_LENGTH)
+    if (length > MAX_FRAME_LENGTH) {
       throw new Error(`Frame too large: ${length} bytes`);
+    }
     const cipher = createCipheriv(
       "aes-256-gcm",
       this.writeKey,
@@ -152,8 +159,9 @@ export class NoiseSocket {
   }
 
   private open(frame: Buffer) {
-    if (frame.length < TAG_LENGTH)
+    if (frame.length < TAG_LENGTH) {
       throw new Error("Frame shorter than its tag");
+    }
     const end = frame.length - TAG_LENGTH;
     const decipher = createDecipheriv(
       "aes-256-gcm",
@@ -167,10 +175,11 @@ export class NoiseSocket {
   }
 
   private check() {
-    if (this.broken)
+    if (this.broken) {
       throw new Error(
         "Noise socket is broken after an earlier error; reconnect",
       );
+    }
   }
 }
 
@@ -206,13 +215,15 @@ export class NoiseHandshake {
     if (!ephemeral || !encryptedStatic || !payload) {
       throw new Error("Server hello is missing required parts");
     }
-    if (ephemeral.length !== 32)
+    if (ephemeral.length !== 32) {
       throw new Error("Invalid server ephemeral key");
+    }
     this.authenticate(ephemeral);
     this.mixKey(Curve.sharedKey(this.ephemeral.privKey, ephemeral));
     const serverStatic = this.decrypt(encryptedStatic);
-    if (serverStatic.length !== 32)
+    if (serverStatic.length !== 32) {
       throw new Error("Invalid server static key");
+    }
     this.mixKey(Curve.sharedKey(this.ephemeral.privKey, serverStatic));
     verifyCertChain(this.decrypt(payload), serverStatic);
 
@@ -227,7 +238,9 @@ export class NoiseHandshake {
   }
 
   finishSocket(): NoiseSocket {
-    if (!this.finished) throw new Error("Handshake is not finished");
+    if (!this.finished) {
+      throw new Error("Handshake is not finished");
+    }
     const keys = hkdf(Buffer.alloc(0), 64, { salt: this.salt });
     return new NoiseSocket(keys.subarray(0, 32), keys.subarray(32));
   }
@@ -279,8 +292,9 @@ const verifyCertChain = (cert: Uint8Array, serverStatic: Uint8Array) => {
       `Unexpected certificate issuer serial ${issuer.issuerSerial}`,
     );
   }
-  if (issuer.key?.length !== 32)
+  if (issuer.key?.length !== 32) {
     throw new Error("Invalid intermediate certificate key");
+  }
   if (
     !Curve.verify(
       WA_CERT_PUB_KEY,

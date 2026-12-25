@@ -53,7 +53,9 @@ export class SenderKeys {
     plaintext: Uint8Array,
   ): Promise<EncryptedGroupMessage> {
     const { me } = this.sock.auth.creds;
-    if (!me) throw new Error("Cannot encrypt for a group before login");
+    if (!me) {
+      throw new Error("Cannot encrypt for a group before login");
+    }
     return this.records.update(
       await this.address(group, me.id),
       async (record) => {
@@ -72,27 +74,35 @@ export class SenderKeys {
   /** whether we have a key of our own for the group */
   async has(group: string): Promise<boolean> {
     const { me } = this.sock.auth.creds;
-    if (!me) return false;
+    if (!me) {
+      return false;
+    }
     return !!(await this.records.get(await this.address(group, me.id)));
   }
 
   /** forgets our own key, so that the next message uses one that former members don't have */
   async rotate(group: string) {
     const { me } = this.sock.auth.creds;
-    if (me) await this.records.delete(await this.address(group, me.id));
+    if (me) {
+      await this.records.delete(await this.address(group, me.id));
+    }
   }
 
   async decrypt(group: string, sender: string, ciphertext: Uint8Array) {
-    return this.records.update(await this.address(group, sender), (record) =>
-      decryptSingle(groupDecryptBatchAsync, record, {
-        context: contextOf(group, sender),
-        ciphertext,
-      }),
+    return this.records.update(
+      await this.address(group, sender),
+      async (record) =>
+        decryptSingle(groupDecryptBatchAsync, record, {
+          context: contextOf(group, sender),
+          ciphertext,
+        }),
     );
   }
 
   /** decrypts a burst of `skmsg`; see {@link decryptBatch} */
-  decryptBatch(messages: readonly GroupBatchMessage[]): Promise<BatchResult[]> {
+  async decryptBatch(
+    messages: readonly GroupBatchMessage[],
+  ): Promise<BatchResult[]> {
     return decryptBatch(
       this.records,
       groupDecryptBatchAsync,
@@ -102,7 +112,7 @@ export class SenderKeys {
         ciphertext,
         context: contextOf(group, sender),
       })),
-      ({ group, sender }) => this.address(group, sender),
+      async ({ group, sender }) => this.address(group, sender),
     );
   }
 

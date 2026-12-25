@@ -39,7 +39,9 @@ const send = async (
   });
   await sock.sendMessage(jid, content, options);
   const [first] = sent;
-  if (!first) throw new Error("Nothing was sent");
+  if (!first) {
+    throw new Error("Nothing was sent");
+  }
   return first;
 };
 

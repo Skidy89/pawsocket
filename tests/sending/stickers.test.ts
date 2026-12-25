@@ -57,7 +57,7 @@ const send = async (content: AnyMessageContent) => {
   sock.auth.creds.me = { id: "100:1@s.whatsapp.net", lid: "900:1@lid" };
   const uploads = new Map<string, Buffer>();
   spyOn(sock.mediaConn, "upload").mockImplementation(
-    async (media, type, mediaKey = Buffer.alloc(32, 1)) => {
+    async (media, type, mediaKey) => {
       const data = await readMedia(media, 1e9);
       uploads.set(type, data);
       return {

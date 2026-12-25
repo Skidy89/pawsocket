@@ -54,7 +54,9 @@ export class AppStateStore {
 
   private get ownJid() {
     const { me } = this.sock.auth.creds;
-    if (!me) throw new Error("App state needs a login");
+    if (!me) {
+      throw new Error("App state needs a login");
+    }
     return me.id;
   }
 
@@ -80,15 +82,21 @@ export class AppStateStore {
     const added = new Map<string, Uint8Array>();
     for (const { keyId, keyData } of shared) {
       const id = keyId?.keyId;
-      if (id?.length !== KEY_ID_LENGTH || !keyData?.keyData?.length) continue;
+      if (id?.length !== KEY_ID_LENGTH || !keyData?.keyData?.length) {
+        continue;
+      }
       const hex = id.toString("hex");
-      if (known.includes(hex)) continue;
+      if (known.includes(hex)) {
+        continue;
+      }
       added.set(
         `${account}:${hex}`,
         proto.Message_AppStateSyncKeyData.encode(keyData).finish(),
       );
     }
-    if (!added.size) return 0;
+    if (!added.size) {
+      return 0;
+    }
     const ids = Array.from(added.keys(), (id) => id.slice(account.length + 1));
     await this.sock.auth.keys.set({
       "app-state-key": Object.fromEntries(added),
@@ -122,12 +130,19 @@ export class AppStateStore {
     const missing: string[] = [];
     for (const id of new Set(ids)) {
       const key = this.expanded.get(`${account}:${id}`);
-      if (key) keys.set(id, key);
-      else missing.push(id);
+      if (key) {
+        keys.set(id, key);
+      } else {
+        missing.push(id);
+      }
     }
-    if (!missing.length) return keys;
+    if (!missing.length) {
+      return keys;
+    }
     for (const [id, { keyData }] of await this.readKeys(missing)) {
-      if (!keyData) continue;
+      if (!keyData) {
+        continue;
+      }
       const key = expandKey(id, keyData);
       this.expanded.set(`${account}:${id}`, key);
       keys.set(id, key);
@@ -149,7 +164,9 @@ export class AppStateStore {
     }
     const keys = await this.expand(ids);
     const missing = [...ids].filter((id) => !keys.has(id));
-    if (missing.length) throw new MissingAppStateKeyError(collection, missing);
+    if (missing.length) {
+      throw new MissingAppStateKeyError(collection, missing);
+    }
     return keys;
   }
 
@@ -161,7 +178,9 @@ export class AppStateStore {
   async activeKey(): Promise<AppStateKey | undefined> {
     let active: AppStateKey | undefined;
     for (const key of await this.allKeys()) {
-      if (!active || isNewer(key.id, active.id)) active = key;
+      if (!active || isNewer(key.id, active.id)) {
+        active = key;
+      }
     }
     return active;
   }

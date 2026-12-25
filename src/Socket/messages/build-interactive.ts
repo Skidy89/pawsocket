@@ -43,7 +43,9 @@ const buildNativeFlow = ({
   messageVersion = MESSAGE_VERSION,
 }: NativeFlowPayload): Message_InteractiveMessage_NativeFlowMessage => {
   const problem = validateNativeFlowButtons(buttons);
-  if (problem) throw new Error(`Invalid buttons: ${problem}`);
+  if (problem) {
+    throw new Error(`Invalid buttons: ${problem}`);
+  }
   return {
     buttons: buildFlowButtons(buttons),
     messageParamsJson: messageParams && JSON.stringify(messageParams),
@@ -64,10 +66,10 @@ const buildHeader = (
   productMessage: header.productMessage,
   jpegThumbnail: header.jpegThumbnail,
   hasMediaAttachment: !!(
-    header.imageMessage ||
-    header.videoMessage ||
-    header.documentMessage ||
-    header.locationMessage ||
+    header.imageMessage ??
+    header.videoMessage ??
+    header.documentMessage ??
+    header.locationMessage ??
     header.productMessage
   ),
 });
@@ -81,7 +83,9 @@ const buildCard = (card: CarouselCard): Message_InteractiveMessage => ({
 
 const buildCards = (cards: readonly CarouselCard[]) => {
   const built: Message_InteractiveMessage[] = [];
-  for (const card of cards) built.push(buildCard(card));
+  for (const card of cards) {
+    built.push(buildCard(card));
+  }
   return built;
 };
 

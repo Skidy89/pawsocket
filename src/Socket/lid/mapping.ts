@@ -73,6 +73,20 @@ const policyOf = (source: LidPnSource): WritePolicy => {
     case "blocklist-active":
     case "blocklist-inactive":
       return "unless-current";
+    case "contact-notification":
+    case "contact-sync":
+    case "create-or-replace-display-names":
+    case "device-notification":
+    case "history-msg-handler":
+    case "history-sync-chunk":
+    case "history-sync-worker":
+    case "newsletter-followers":
+    case "pn-for-lid-chat-sync":
+    case "process-phone-number-mapping":
+    case "query-privacy-disallowed-list":
+    case "report-to-admin":
+    case "status-receipt":
+    case "voip-lid":
     default:
       return "new-or-refresh";
   }
@@ -90,6 +104,7 @@ const canWrite = (
     case "new-or-conflict":
       return isNew || !isCurrent;
     case "unless-current":
+    default:
       return !isCurrent;
   }
 };
@@ -196,8 +211,10 @@ export class LidMapping {
     source: LidPnSource,
   ): Promise<LidPnUpdate[]> {
     const users = toUserPairs(pairs, source);
-    if (users.every((pair) => this.isKnown(pair))) return [];
-    return this.lock.run("write", () => this.write(users, source));
+    if (users.every((pair) => this.isKnown(pair))) {
+      return [];
+    }
+    return this.lock.run("write", async () => this.write(users, source));
   }
 
   async learn(lid: string, pn: string, source: LidPnSource) {
@@ -206,7 +223,9 @@ export class LidMapping {
   }
 
   async learnExtracted(extracted: readonly Extracted[]) {
-    if (!extracted.length) return;
+    if (!extracted.length) {
+      return;
+    }
     await Promise.all(
       extracted.map(async ({ source, pairs }) => {
         try {
@@ -220,19 +239,23 @@ export class LidMapping {
 
   async getLid(pn: string): Promise<string | undefined> {
     const user = pnUser(pn);
-    if (!user) return undefined;
+    if (!user) {
+      return undefined;
+    }
     const lid = await this.read(pnKey(user));
     return lid ? toLidDevice(lid, pn) : undefined;
   }
 
   async getPn(lid: string): Promise<string | undefined> {
     const user = lidUser(lid);
-    if (!user) return undefined;
+    if (!user) {
+      return undefined;
+    }
     const pn = await this.read(lidKey(user));
     return pn ? toPnDevice(pn, lid) : undefined;
   }
 
-  getAlternate(jid: string): Promise<string | undefined> {
+  async getAlternate(jid: string): Promise<string | undefined> {
     return lidUser(jid) ? this.getPn(jid) : this.getLid(jid);
   }
 
@@ -240,14 +263,18 @@ export class LidMapping {
     const ids: string[] = [];
     for (const lid of lids) {
       const user = lidUser(lid);
-      if (user) ids.push(lidKey(user));
+      if (user) {
+        ids.push(lidKey(user));
+      }
     }
     const stored = await this.fetch(ids);
     const out = new Map<string, string>();
     for (const lid of lids) {
       const user = lidUser(lid);
       const pn = user ? stored.get(lidKey(user)) : undefined;
-      if (pn) out.set(lid, toPnDevice(pn, lid));
+      if (pn) {
+        out.set(lid, toPnDevice(pn, lid));
+      }
     }
     return out;
   }
@@ -257,13 +284,18 @@ export class LidMapping {
     for (const jid of jids) {
       const lid = lidUser(jid);
       const pn = lid ? undefined : pnUser(jid);
-      if (lid) ids.add(lidKey(lid));
-      else if (pn) ids.add(pnKey(pn));
+      if (lid) {
+        ids.add(lidKey(lid));
+      } else if (pn) {
+        ids.add(pnKey(pn));
+      }
     }
     const stored = await this.fetch([...ids]);
     const numbers = new Set<string>();
     for (const [id, user] of stored) {
-      if (id.startsWith("lid:")) numbers.add(pnKey(user));
+      if (id.startsWith("lid:")) {
+        numbers.add(pnKey(user));
+      }
     }
     await this.fetch([...numbers]);
   }
@@ -274,7 +306,9 @@ export class LidMapping {
 
   private async read(id: string) {
     const cached = this.cache.get(id);
-    if (cached !== undefined) return cached || undefined;
+    if (cached !== undefined) {
+      return cached || undefined;
+    }
     return (await this.fetch([id])).get(id);
   }
 
@@ -283,16 +317,25 @@ export class LidMapping {
     const missing: string[] = [];
     for (const id of ids) {
       const cached = this.cache.get(id);
-      if (cached === undefined) missing.push(id);
-      else if (cached !== NOT_STORED) found.set(id, cached);
+      if (cached === undefined) {
+        missing.push(id);
+      } else if (cached !== NOT_STORED) {
+        found.set(id, cached);
+      }
     }
-    if (!missing.length) return found;
+    if (!missing.length) {
+      return found;
+    }
     const { version } = this;
     const stored = await this.keys.get("lid-mapping", missing);
     for (const id of missing) {
       const user = stored.get(id);
-      if (user) found.set(id, user);
-      if (version === this.version) this.cache.set(id, user ?? NOT_STORED);
+      if (user) {
+        found.set(id, user);
+      }
+      if (version === this.version) {
+        this.cache.set(id, user ?? NOT_STORED);
+      }
     }
     return found;
   }
@@ -302,11 +345,15 @@ export class LidMapping {
       await this.keys.set({ "lid-mapping": Object.fromEntries(changed) });
     } catch (error) {
       this.version++;
-      for (const id of changed.keys()) this.cache.delete(id);
+      for (const id of changed.keys()) {
+        this.cache.delete(id);
+      }
       throw error;
     }
     this.version++;
-    for (const [id, user] of changed) this.cache.set(id, user ?? NOT_STORED);
+    for (const [id, user] of changed) {
+      this.cache.set(id, user ?? NOT_STORED);
+    }
   }
 
   private async load(pairs: readonly UserPair[]) {
@@ -321,11 +368,15 @@ export class LidMapping {
     const previous = new Set<string>();
     for (const { lid } of pairs) {
       const pn = entries.get(lidKey(lid));
-      if (pn && !ids.has(pnKey(pn))) previous.add(pnKey(pn));
+      if (pn && !ids.has(pnKey(pn))) {
+        previous.add(pnKey(pn));
+      }
     }
     if (previous.size) {
       const more = await this.fetch([...previous]);
-      for (const [id, user] of more) entries.set(id, user);
+      for (const [id, user] of more) {
+        entries.set(id, user);
+      }
     }
     return entries;
   }
@@ -353,7 +404,9 @@ export class LidMapping {
         continue;
       }
       const becomesCurrent = !old || !currentLid;
-      if (!becomesCurrent && previousPn === pn) continue;
+      if (!becomesCurrent && previousPn === pn) {
+        continue;
+      }
 
       set(lidKey(lid), pn);
       if (

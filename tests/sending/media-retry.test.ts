@@ -35,10 +35,14 @@ const setup = (answer?: (id: string) => BinaryNode) => {
   sock.auth.creds.me = { id: "100:1@s.whatsapp.net", lid: "900:1@lid" };
   const nodes: BinaryNode[] = [];
   sock.sendNode = (node) => {
-    if (node.tag !== "receipt") return;
+    if (node.tag !== "receipt") {
+      return;
+    }
     nodes.push(node);
     const id = node.attrs["id"]!;
-    if (!answer) return;
+    if (!answer) {
+      return;
+    }
     setTimeout(() =>
       sock.nodes.dispatch({
         tag: "notification",
@@ -90,7 +94,9 @@ describe("updateMediaMessage", () => {
   test("asks once for calls at the same time", async () => {
     const { media, nodes } = setup(success);
     const messages = [image(), image()];
-    await Promise.all(messages.map((one) => media.updateMediaMessage(one)));
+    await Promise.all(
+      messages.map(async (one) => media.updateMediaMessage(one)),
+    );
     expect(nodes).toHaveLength(1);
     for (const { message } of messages) {
       expect(message?.imageMessage?.directPath).toBe("/new");

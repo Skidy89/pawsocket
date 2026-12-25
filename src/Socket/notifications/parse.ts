@@ -97,7 +97,9 @@ const parseEncryptUpdate = (child: BinaryNode): EncryptUpdate => {
 
 export const parseMediaRetryResult = (node: BinaryNode): MediaRetryResult => {
   const error = getChild(node, "error");
-  if (error) return { errorCode: Number(error.attrs["code"] ?? 0) };
+  if (error) {
+    return { errorCode: Number(error.attrs["code"] ?? 0) };
+  }
   const encrypted = getChild(node, "encrypt");
   const ciphertext = getBinaryContent(getChild(encrypted, "enc_p"));
   const iv = getBinaryContent(getChild(encrypted, "enc_iv"));
@@ -110,9 +112,13 @@ const parseMex = (node: BinaryNode): NotificationContent => {
     ? mex
     : (getChild(node, "update") ?? getChildren(node)[0]);
   const content = getContentString(payload);
-  if (!content) throw new Error("Missing payload in mex notification");
+  if (!content) {
+    throw new Error("Missing payload in mex notification");
+  }
   const parsed: unknown = JSON.parse(content);
-  if (!isRecord(parsed)) throw new Error("Invalid payload in mex notification");
+  if (!isRecord(parsed)) {
+    throw new Error("Invalid payload in mex notification");
+  }
   const { operation, data, errors } = parsed;
   return {
     type: "mex",
@@ -127,7 +133,9 @@ const parseDevices = (node: BinaryNode | undefined): NotificationDevice[] => {
   const devices: NotificationDevice[] = [];
   for (const { attrs } of getChildren(node, "device")) {
     const jid = attrs["jid"];
-    if (!jid) continue;
+    if (!jid) {
+      continue;
+    }
     devices.push({
       jid,
       lid: attrs["lid"],
@@ -141,7 +149,9 @@ const parseCollections = (node: BinaryNode) => {
   const collections: { name: string; version: number }[] = [];
   for (const { attrs } of getChildren(node, "collection")) {
     const name = attrs["name"];
-    if (!name) continue;
+    if (!name) {
+      continue;
+    }
     collections.push({ name, version: Number(attrs["version"] ?? 0) });
   }
   return collections;
@@ -150,10 +160,14 @@ const parseCollections = (node: BinaryNode) => {
 const parseTrustedTokens = (node: BinaryNode): TrustedContactToken[] => {
   const tokens: TrustedContactToken[] = [];
   for (const item of getChildren(getChild(node, "tokens"), "token")) {
-    if (item.attrs["type"] !== "trusted_contact") continue;
+    if (item.attrs["type"] !== "trusted_contact") {
+      continue;
+    }
     const token = getBinaryContent(item);
     const timestamp = Number(item.attrs["t"] ?? 0);
-    if (token && timestamp) tokens.push({ token, timestamp });
+    if (token && timestamp) {
+      tokens.push({ token, timestamp });
+    }
   }
   return tokens;
 };
@@ -229,6 +243,7 @@ export const parseNotification = (node: BinaryNode): NotificationContent => {
     }
     case "privacy_token":
       return { type, tokens: parseTrustedTokens(node) };
+    case undefined:
     default:
       return { type: "unknown", name: type };
   }

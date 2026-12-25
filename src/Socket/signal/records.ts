@@ -21,7 +21,9 @@ export const hasOpenSession = (record: Buffer) => {
     record.byteOffset === 0 && record.byteLength === record.buffer.byteLength
       ? record.buffer
       : undefined;
-  if (!owner) return sessionHaveOpen(record);
+  if (!owner) {
+    return sessionHaveOpen(record);
+  }
   let open = openByRecord.get(owner);
   if (open === undefined) {
     open = sessionHaveOpen(record);
@@ -129,7 +131,9 @@ const readSession = (session: Uint8Array) => {
       }
     },
     (field, value) => {
-      if (field !== SESSION_INDEX) return false;
+      if (field !== SESSION_INDEX) {
+        return false;
+      }
 
       readFields(
         value,
@@ -163,16 +167,22 @@ export const readSessionInfo = (
     record,
     () => {},
     (field, entry) => {
-      if (field !== RECORD_ENTRY) return false;
+      if (field !== RECORD_ENTRY) {
+        return false;
+      }
 
       readFields(
         entry,
         () => {},
         (entryField, value) => {
-          if (entryField !== ENTRY_SESSION) return false;
+          if (entryField !== ENTRY_SESSION) {
+            return false;
+          }
 
           const { info, isClosed } = readSession(value);
-          if (!isClosed) open = info;
+          if (!isClosed) {
+            open = info;
+          }
           return true;
         },
       );
@@ -203,7 +213,9 @@ const keysOf = (addresses: readonly DeviceAddress[]) => {
   const ids = new Set<string>();
   for (const { current, previous } of addresses) {
     ids.add(current);
-    if (previous) ids.add(previous);
+    if (previous) {
+      ids.add(previous);
+    }
   }
   return [...ids];
 };
@@ -222,7 +234,9 @@ const putRecord = (
   record: Uint8Array,
 ) => {
   entries.set(current, record);
-  if (previous && stored.has(previous)) entries.set(previous, null);
+  if (previous && stored.has(previous)) {
+    entries.set(previous, null);
+  }
 };
 
 /**
@@ -239,14 +253,16 @@ export class SignalRecords {
   ) {}
 
   /** runs `task` with the stored record and saves the one it returns; saves nothing if it throws */
-  update<T>(
+  async update<T>(
     address: DeviceAddress,
     task: (record: Buffer | null) => Promise<RecordUpdate<T>>,
   ): Promise<T> {
     return this.locks.runAll(keysOf([address]), async () => {
       const stored = await this.keys.get(this.type, keysOf([address]));
       const { record, result } = await task(recordOf(stored, address));
-      if (!record) return result;
+      if (!record) {
+        return result;
+      }
       const entries: Entries = new Map();
       putRecord(entries, stored, address, record);
       await this.keys.set(toKeyData(this.type, entries));
@@ -259,7 +275,7 @@ export class SignalRecords {
    * them. No two addresses may have the same record. `task` gets the records,
    * and returns their updates, in the order of `addresses`.
    */
-  updateMany<T>(
+  async updateMany<T>(
     addresses: readonly DeviceAddress[],
     task: (records: (Buffer | null)[]) => Promise<RecordUpdate<T>[]>,
   ): Promise<T[]> {
@@ -272,16 +288,20 @@ export class SignalRecords {
       const entries: Entries = new Map();
       for (const [index, address] of addresses.entries()) {
         const record = updates[index]?.record;
-        if (record) putRecord(entries, stored, address, record);
+        if (record) {
+          putRecord(entries, stored, address, record);
+        }
       }
-      if (entries.size) await this.keys.set(toKeyData(this.type, entries));
+      if (entries.size) {
+        await this.keys.set(toKeyData(this.type, entries));
+      }
       return updates.map(({ result }) => result);
     });
   }
 
-  delete(address: DeviceAddress): Promise<void> {
+  async delete(address: DeviceAddress): Promise<void> {
     const ids = keysOf([address]);
-    return this.locks.runAll(ids, () =>
+    return this.locks.runAll(ids, async () =>
       this.keys.set(toKeyData(this.type, new Map(ids.map((id) => [id, null])))),
     );
   }
@@ -292,7 +312,9 @@ export class SignalRecords {
   }
 
   /** in the order of `addresses`, with one read for all of them */
-  getMany(addresses: readonly DeviceAddress[]): Promise<(Buffer | null)[]> {
+  async getMany(
+    addresses: readonly DeviceAddress[],
+  ): Promise<(Buffer | null)[]> {
     const ids = keysOf(addresses);
     return this.locks.runAll(ids, async () => {
       const stored = await this.keys.get(this.type, ids);

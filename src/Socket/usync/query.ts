@@ -60,7 +60,9 @@ export class USyncQuery {
   }
 
   withUsers(ids: Iterable<string>) {
-    for (const id of ids) this.withUser({ id });
+    for (const id of ids) {
+      this.withUser({ id });
+    }
     return this;
   }
 
@@ -149,9 +151,15 @@ export class USyncQuery {
   private buildUser(user: USyncUser): BinaryNode {
     const { id, pnJid } = user;
     const attrs: Record<string, string> = {};
-    if (id) attrs["jid"] = id;
-    if (pnJid) attrs["pn_jid"] = pnJid;
-    if (user.commonGid) attrs["common_gid"] = user.commonGid;
+    if (id) {
+      attrs["jid"] = id;
+    }
+    if (pnJid) {
+      attrs["pn_jid"] = pnJid;
+    }
+    if (user.commonGid) {
+      attrs["common_gid"] = user.commonGid;
+    }
 
     const content: BinaryNode[] = [];
     if (user.tcToken) {
@@ -159,7 +167,9 @@ export class USyncQuery {
     }
     for (const protocol of this.protocols) {
       const node = protocol.forUser(user);
-      if (node) content.push(node);
+      if (node) {
+        content.push(node);
+      }
     }
     return { tag: "user", attrs, content };
   }

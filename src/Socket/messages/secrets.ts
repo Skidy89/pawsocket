@@ -41,7 +41,9 @@ export class BotSecrets {
   remember(message: WAMessage) {
     const id = message.key?.id;
     const secrets = secretsOf(message);
-    if (!id || !secrets.length) return;
+    if (!id || !secrets.length) {
+      return;
+    }
     const known = this.byId.get(id) ?? [];
     const added = secrets.filter(
       ({ bytes, isSource }) =>
@@ -51,9 +53,13 @@ export class BotSecrets {
     );
     this.byId.delete(id);
     this.byId.set(id, [...known, ...added]);
-    if (this.byId.size <= MAX_SECRETS) return;
+    if (this.byId.size <= MAX_SECRETS) {
+      return;
+    }
     const oldest = this.byId.keys().next();
-    if (!oldest.done) this.byId.delete(oldest.value);
+    if (!oldest.done) {
+      this.byId.delete(oldest.value);
+    }
   }
 
   get(id: string): readonly Buffer[] {

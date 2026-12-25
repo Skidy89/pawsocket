@@ -30,8 +30,12 @@ export const newShape = (tag = ""): Shape => ({
 });
 
 const mergeTags = (a: string, b: string) => {
-  if (!a || a === ANY_TAG) return b || a;
-  if (!b || b === ANY_TAG || a === b) return a;
+  if (!a || a === ANY_TAG) {
+    return b || a;
+  }
+  if (!b || b === ANY_TAG || a === b) {
+    return a;
+  }
   throw new Error(`cannot merge <${a}> with <${b}>`);
 };
 
@@ -39,14 +43,18 @@ const unite = (a: Attr["values"], b: Attr["values"]) =>
   a && b ? [...new Set([...a, ...b])] : null;
 
 const intersect = (a: Attr["values"], b: Attr["values"]) => {
-  if (!a || !b) return a ?? b;
+  if (!a || !b) {
+    return a ?? b;
+  }
   const both = a.filter((value) => b.includes(value));
   return both.length ? both : unite(a, b);
 };
 
 const mergeAttrs = (a: Attr, b: Attr): Attr => {
   // an optional check may not have held, so it can't narrow a required one
-  if (a.optional !== b.optional) return a.optional ? b : a;
+  if (a.optional !== b.optional) {
+    return a.optional ? b : a;
+  }
   return {
     optional: a.optional,
     values: (a.optional ? unite : intersect)(a.values, b.values),

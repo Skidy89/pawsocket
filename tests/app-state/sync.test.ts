@@ -23,7 +23,9 @@ const mute = (jid: string, until = -1) => ({
 });
 
 const until = async (isDone: () => boolean) => {
-  for (let i = 0; i < 200 && !isDone(); i++) await Bun.sleep(5);
+  for (let i = 0; i < 200 && !isDone(); i++) {
+    await Bun.sleep(5);
+  }
   expect(isDone()).toBe(true);
 };
 
@@ -69,14 +71,16 @@ const setup = async ({
   };
   sock.on("app-state", (update) => updates.push(update));
   sock.on("error", (error) => errors.push(error));
-  const share = () =>
+  const share = async () =>
     sock.appState.syncer.receive(
       fromPhone({
         type: APP_STATE_SYNC_KEY_SHARE,
         appStateSyncKeyShare: phone.share,
       }),
     );
-  if (hasKeys) await sock.appState.syncer.store.addKeys(phone.share.keys!);
+  if (hasKeys) {
+    await sock.appState.syncer.store.addKeys(phone.share.keys!);
+  }
   return { sock, phone, peers, updates, errors, share };
 };
 
@@ -119,7 +123,9 @@ describe("receiving", () => {
     phone.change([mute(CHAT)]);
     await sock.appState.sync();
     phone.pageSize = 2;
-    for (let i = 0; i < 5; i++) phone.change([mute(CHAT, 1000 + i)]);
+    for (let i = 0; i < 5; i++) {
+      phone.change([mute(CHAT, 1000 + i)]);
+    }
     await sock.appState.sync();
     expect(updates).toHaveLength(6);
     expect(phone.requests).toHaveLength(4);

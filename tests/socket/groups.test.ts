@@ -78,7 +78,9 @@ const updatesOf = (...children: BinaryNode[]) => {
       children,
     ),
   );
-  if (parsed.type !== "w:gp2") throw new Error("Not a group notification");
+  if (parsed.type !== "w:gp2") {
+    throw new Error("Not a group notification");
+  }
   return parsed.updates;
 };
 

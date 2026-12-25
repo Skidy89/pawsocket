@@ -32,8 +32,8 @@ export class AppState {
   }
 
   /** gets what is new; done by itself when logging in and when something changes */
-  sync(collections?: readonly AppStateCollection[]): Promise<void> {
-    return this.sock.whileOpen(() => this.syncer.sync(collections));
+  async sync(collections?: readonly AppStateCollection[]): Promise<void> {
+    return this.sock.whileOpen(async () => this.syncer.sync(collections));
   }
 
   /** `last` is the chat's newest message, or a few: only a newer one unarchives it */
@@ -46,7 +46,9 @@ export class AppState {
     ];
     if (archived) {
       const pin = await this.syncer.read("regular_low", ["pin_v1", chat]);
-      if (pin?.pinAction?.pinned) changes.push(this.pinning(chat, false));
+      if (pin?.pinAction?.pinned) {
+        changes.push(this.pinning(chat, false));
+      }
     }
     await this.push(changes);
   }
@@ -76,9 +78,13 @@ export class AppState {
   async mute(jid: string, until: number | Date | boolean) {
     const chat = await this.chatOf(jid);
     let end: number | undefined;
-    if (until instanceof Date) end = until.getTime();
-    else if (typeof until === "number") end = until;
-    else if (until) end = MUTED_FOR_GOOD;
+    if (until instanceof Date) {
+      end = until.getTime();
+    } else if (typeof until === "number") {
+      end = until;
+    } else if (until) {
+      end = MUTED_FOR_GOOD;
+    }
     await this.push([
       appStateSetting("regular_high", 2, ["mute", chat], {
         muteAction: {
@@ -198,7 +204,9 @@ export class AppState {
 
   /** our name as people see it who don't have us as a contact */
   async setPushName(name: string) {
-    if (!name) throw new Error("The name can't be empty");
+    if (!name) {
+      throw new Error("The name can't be empty");
+    }
     await this.push([
       appStateSetting("critical_block", 1, ["setting_pushName"], {
         pushNameSetting: { name },
@@ -252,10 +260,13 @@ export class AppState {
     for (const change of changes) {
       change.value.timestamp ??= timestamp;
       const others = byCollection.get(change.collection);
-      if (others) others.push(change);
-      else byCollection.set(change.collection, [change]);
+      if (others) {
+        others.push(change);
+      } else {
+        byCollection.set(change.collection, [change]);
+      }
     }
-    await this.sock.whileOpen(() => this.syncer.push(byCollection));
+    await this.sock.whileOpen(async () => this.syncer.push(byCollection));
   }
 
   private pinning(chat: string, pinned: boolean) {
@@ -266,7 +277,9 @@ export class AppState {
 
   /** people are named by LID, once that is known */
   private async chatOf(jid: string | undefined) {
-    if (!jid) throw new Error("The chat's JID is missing");
+    if (!jid) {
+      throw new Error("The chat's JID is missing");
+    }
     return isUserJid(jid)
       ? this.sock.tcTokens.resolveTokenJid(jidNormalizedUser(jid))
       : jid;
@@ -275,7 +288,9 @@ export class AppState {
   private async contactOf(jid: string) {
     const user = jidNormalizedUser(jid);
     const pn = isLidJid(user) ? await this.sock.lidMapping.getPn(user) : user;
-    if (!pn) throw new Error(`The phone number of ${jid} is unknown`);
+    if (!pn) {
+      throw new Error(`The phone number of ${jid} is unknown`);
+    }
     return pn;
   }
 }

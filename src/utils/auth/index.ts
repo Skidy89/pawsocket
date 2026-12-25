@@ -27,13 +27,15 @@ export const resolveAuthState = (config: ResolvedConfig): AuthState => {
     ? withBatchedWrites(store)
     : store;
 
-  if (!config.features.has("CachedKeys")) return base;
+  if (!config.features.has("CachedKeys")) {
+    return base;
+  }
   const keys = withCachedKeys(base.keys, config.keyCacheSize);
   return {
     creds: base.creds,
     keys,
     clearCache: () => keys.clear(),
-    saveCreds: () => base.saveCreds(),
+    saveCreds: async () => base.saveCreds(),
     close: async () => base.close?.(),
   };
 };

@@ -108,11 +108,15 @@ export class BinaryReader {
   }
 
   private skipGroup(fieldNo: number | undefined, depth: number) {
-    if (depth <= 0) throw new Error("maximum recursion depth reached");
+    if (depth <= 0) {
+      throw new Error("maximum recursion depth reached");
+    }
     for (;;) {
       const tag = this.uint32();
       const field = tag >>> 3;
-      if (field === 0) throw new Error("illegal tag: field no 0");
+      if (field === 0) {
+        throw new Error("illegal tag: field no 0");
+      }
       if ((tag & 7) === WIRE_END_GROUP) {
         if (fieldNo !== undefined && field !== fieldNo) {
           throw new Error("invalid end group tag");
@@ -130,9 +134,13 @@ export class BinaryReader {
     let value = byte & 0x7f;
     while (byte > 0x7f) {
       const index = pos - start;
-      if (index >= MAX_VARINT_BYTES) throw new Error("invalid varint");
+      if (index >= MAX_VARINT_BYTES) {
+        throw new Error("invalid varint");
+      }
       byte = this.byteAt(pos++);
-      if (index < 5) value |= (byte & 0x7f) << (index * 7);
+      if (index < 5) {
+        value |= (byte & 0x7f) << (index * 7);
+      }
     }
     this.pos = pos;
     return value;
@@ -145,11 +153,18 @@ export class BinaryReader {
       const byte = this.byteAt(this.pos++);
       const bits = byte & 0x7f;
       const shift = index * 7;
-      if (shift < 32) low |= bits << shift;
+      if (shift < 32) {
+        low |= bits << shift;
+      }
       // the fifth byte has bits for both halves
-      if (index === 4) high |= bits >>> 4;
-      else if (shift > 32) high |= bits << (shift - 32);
-      if (byte < 0x80) return new Long(low, high, unsigned);
+      if (index === 4) {
+        high |= bits >>> 4;
+      } else if (shift > 32) {
+        high |= bits << (shift - 32);
+      }
+      if (byte < 0x80) {
+        return new Long(low, high, unsigned);
+      }
     }
     throw new Error("invalid varint");
   }
@@ -161,7 +176,9 @@ export class BinaryReader {
   private advance(count: number): number {
     const start = this.pos;
     this.pos = start + count;
-    if (this.pos > this.len) this.fail();
+    if (this.pos > this.len) {
+      this.fail();
+    }
     return start;
   }
 

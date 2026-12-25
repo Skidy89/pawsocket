@@ -118,8 +118,12 @@ const uploadHost = (
   const fallback = hosts.find(({ isFallback }) => isFallback);
   const host =
     hosts.find(({ uploads }) => !uploads || uploads.has(type)) ?? fallback;
-  if (!host) throw new Error(`No host to upload ${type} to`);
-  if (attempt <= 1) return host.hostname;
+  if (!host) {
+    throw new Error(`No host to upload ${type} to`);
+  }
+  if (attempt <= 1) {
+    return host.hostname;
+  }
   if (attempt < UPLOAD_RETRIES && host.fallbackHostname) {
     return host.fallbackHostname;
   }
@@ -149,8 +153,12 @@ export class MediaConn {
   }
 
   async refreshMediaConn(forceGet = false): Promise<MediaConnInfo> {
-    if (this.refreshing) return this.refreshing;
-    if (!forceGet && this.current && isFresh(this.current)) return this.current;
+    if (this.refreshing) {
+      return this.refreshing;
+    }
+    if (!forceGet && this.current && isFresh(this.current)) {
+      return this.current;
+    }
 
     this.current = undefined;
     const request = this.fetch();
@@ -163,7 +171,9 @@ export class MediaConn {
       }
       return info;
     } finally {
-      if (this.refreshing === request) this.refreshing = undefined;
+      if (this.refreshing === request) {
+        this.refreshing = undefined;
+      }
     }
   }
 
@@ -189,7 +199,9 @@ export class MediaConn {
     for (const host of getChildren(node, "host")) {
       const { attrs } = host;
       const hostname = attrs["hostname"];
-      if (!hostname) continue;
+      if (!hostname) {
+        continue;
+      }
       const uploads = getChild(host, "upload");
       hosts.push({
         hostname,
@@ -251,7 +263,6 @@ export class MediaConn {
     if (type === "document" && size > DOCUMENT_PART_BYTES) {
       for (let start = 0; start < size; start += DOCUMENT_PART_BYTES) {
         const end = Math.min(start + DOCUMENT_PART_BYTES, size);
-        // eslint-disable-next-line no-await-in-loop
         const part = await this.post({
           type,
           hash,
@@ -262,7 +273,6 @@ export class MediaConn {
           },
           body: file.slice(start, end),
         });
-        // eslint-disable-next-line no-await-in-loop
         await part.body?.cancel();
       }
       response = await this.post({
@@ -275,12 +285,12 @@ export class MediaConn {
       response = await this.post({ type, hash, query: {}, body: file });
     }
 
-    const result = (await response.json()) as {
-      url?: unknown;
-      direct_path?: unknown;
-    } | null;
-    const url = result?.url;
-    const directPath = result?.direct_path;
+    const result: unknown = await response.json();
+    if (typeof result !== "object" || result === null) {
+      throw new Error("Invalid reply to a media upload");
+    }
+    const url = "url" in result ? result.url : undefined;
+    const directPath = "direct_path" in result ? result.direct_path : undefined;
     if (
       typeof url !== "string" ||
       typeof directPath !== "string" ||
@@ -321,7 +331,9 @@ export class MediaConn {
           proxy: this.sock.config.proxy,
         },
       );
-      if (response.ok) return response;
+      if (response.ok) {
+        return response;
+      }
       await response.body?.cancel();
       status = response.status;
       failure = new MediaUploadError(status);
@@ -336,7 +348,7 @@ export class MediaConn {
     }
     const delay = UPLOAD_RETRY_MS * 2 ** attempt;
     this.sock.logger?.warn("[MEDIA] upload again in", delay, failure.message);
-    await new Promise((resolve) => setTimeout(resolve, delay));
+    await Bun.sleep(delay);
     return this.post(request, attempt + 1, status === 401);
   }
 
@@ -353,7 +365,9 @@ export class MediaConn {
     try {
       return await downloadMediaStream(media, type, options);
     } catch (error) {
-      if (!(error instanceof MediaDownloadError && error.isGone)) throw error;
+      if (!(error instanceof MediaDownloadError && error.isGone)) {
+        throw error;
+      }
     }
     this.sock.logger?.debugLog("[MEDIA] gone, asking for it again");
     await this.updateMediaMessage(message);
@@ -367,7 +381,9 @@ export class MediaConn {
   ): Promise<WAMessage> {
     const { media, type } = assertMediaContent(message.message);
     const id = message.key?.id;
-    if (!id) throw new Error("Cannot request media without the message's key");
+    if (!id) {
+      throw new Error("Cannot request media without the message's key");
+    }
     if (!media.mediaKey?.length) {
       throw new Error("Cannot request media without its key");
     }
@@ -379,7 +395,9 @@ export class MediaConn {
         id,
         media.mediaKey,
         timeoutMs,
-      ).finally(() => this.reuploads.delete(id));
+      ).finally(() => {
+        this.reuploads.delete(id);
+      });
       this.reuploads.set(id, reupload);
     }
     const directPath = await reupload;
@@ -423,7 +441,9 @@ export class MediaConn {
     if (result !== proto.MediaRetryNotification_ResultType.SUCCESS) {
       throw new MediaRetryError(MEDIA_RETRY_STATUS_MAP[result ?? 0] ?? 418);
     }
-    if (!directPath?.startsWith("/")) throw new Error("Invalid media path");
+    if (!directPath?.startsWith("/")) {
+      throw new Error("Invalid media path");
+    }
     return directPath;
   }
 
@@ -434,14 +454,17 @@ export class MediaConn {
     if (!key?.id || !key.remoteJid) {
       throw new Error("Cannot request media without the message's key");
     }
-    if (!mediaKey.length)
+    if (!mediaKey.length) {
       throw new Error("Cannot request media without its key");
+    }
     const { id, remoteJid, fromMe } = key;
     if (jidDecode(remoteJid)?.server === NEWSLETTER_SERVER) {
       throw new Error("Cannot request media of newsletters");
     }
     const ownLid = this.sock.auth.creds.me?.lid;
-    if (!ownLid) throw new Error("Cannot request media without our LID");
+    if (!ownLid) {
+      throw new Error("Cannot request media without our LID");
+    }
     const me = jidNormalizedUser(ownLid);
 
     const iv = crypto.randomBytes(12);
@@ -462,7 +485,9 @@ export class MediaConn {
     };
     if (isGroupJid(chat) || isBroadcastJid(chat)) {
       const author = key.participant || (fromMe ? me : undefined);
-      if (author) rmr["participant"] = jidNormalizedUser(author);
+      if (author) {
+        rmr["participant"] = jidNormalizedUser(author);
+      }
     }
 
     this.sock.sendNode({

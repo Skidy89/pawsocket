@@ -14,9 +14,15 @@ const int64 = new DataView(new ArrayBuffer(8));
 let spare: Uint8Array = EMPTY;
 
 const varint32Size = (value: number) => {
-  if (value < 0x80) return 1;
-  if (value < 0x40_00) return 2;
-  if (value < 0x20_00_00) return 3;
+  if (value < 0x80) {
+    return 1;
+  }
+  if (value < 0x40_00) {
+    return 2;
+  }
+  if (value < 0x20_00_00) {
+    return 3;
+  }
   return value < 0x10_00_00_00 ? 4 : 5;
 };
 
@@ -25,14 +31,17 @@ const toNumber = (value: number | string) =>
 
 const toUint32 = (value: number) => {
   const number = toNumber(value);
-  if (number !== number >>> 0) throw new Error(`invalid uint32: ${value}`);
+  if (number !== number >>> 0) {
+    throw new Error(`invalid uint32: ${value}`);
+  }
   return number;
 };
 
 const toInt32 = (value: number) => {
   const number = toNumber(value);
-  // eslint-disable-next-line unicorn/prefer-math-trunc
-  if (number !== (number | 0)) throw new Error(`invalid int32: ${value}`);
+  if (number !== (number | 0)) {
+    throw new Error(`invalid int32: ${value}`);
+  }
   return number;
 };
 
@@ -49,7 +58,9 @@ export class BinaryWriter {
   finish(): Uint8Array {
     const { buf } = this;
     const written = buf.slice(0, this.pos);
-    if (buf.length <= MAX_SPARE_BYTES) spare = buf;
+    if (buf.length <= MAX_SPARE_BYTES) {
+      spare = buf;
+    }
     this.buf = EMPTY;
     this.pos = 0;
     this.forks.length = 0;
@@ -65,7 +76,9 @@ export class BinaryWriter {
 
   join(): this {
     const start = this.forks.pop();
-    if (start === undefined) throw new Error("invalid state, fork stack empty");
+    if (start === undefined) {
+      throw new Error("invalid state, fork stack empty");
+    }
     const length = this.pos - start - 1;
     const prefix = varint32Size(length);
     if (prefix > 1) {
@@ -85,8 +98,11 @@ export class BinaryWriter {
 
   int32(value: number): this {
     const int = toInt32(value);
-    if (int >= 0) this.varint32(int);
-    else this.varint64(int, -1);
+    if (int >= 0) {
+      this.varint32(int);
+    } else {
+      this.varint64(int, -1);
+    }
     return this;
   }
 
@@ -153,7 +169,9 @@ export class BinaryWriter {
   string(value: string): this {
     const text = typeof value === "string" ? value : String(value);
     const { length } = text;
-    if (length <= SHORT_TEXT && this.ascii(text)) return this;
+    if (length <= SHORT_TEXT && this.ascii(text)) {
+      return this;
+    }
     this.reserve(MAX_VARINT32_BYTES + length * 3);
     const { buf } = this;
     const start = this.pos;
@@ -177,7 +195,9 @@ export class BinaryWriter {
     const start = this.pos + 1;
     for (let i = 0; i < length; i++) {
       const code = value.charCodeAt(i);
-      if (code > 0x7f) return false;
+      if (code > 0x7f) {
+        return false;
+      }
       buf[start + i] = code;
     }
     buf[start - 1] = length;
@@ -188,7 +208,9 @@ export class BinaryWriter {
   private reserve(bytes: number) {
     const needed = this.pos + bytes;
     const { buf } = this;
-    if (needed <= buf.length) return;
+    if (needed <= buf.length) {
+      return;
+    }
     const grown = new Uint8Array(
       Math.max(needed, buf.length * 2, INITIAL_BYTES),
     );

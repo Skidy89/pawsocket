@@ -183,7 +183,9 @@ describe("parsing", () => {
       groupRootKey: key(1),
     }));
     const content = parseGroupRootKeyMessage(share(keys));
-    if (content?.type !== "share") throw new Error("not a share");
+    if (content?.type !== "share") {
+      throw new Error("not a share");
+    }
     expect(content.entries).toHaveLength(366);
     expect(content.entries[0]?.keyId).toBe(0);
     expect(content.entries[1]?.keyId).toBe(35);
@@ -244,7 +246,6 @@ const setup = () => {
   const receive = async (node: BinaryNode) => {
     sock.nodes.dispatch(node);
     while (!sock.messages.isIdle || !sent.length) {
-      // eslint-disable-next-line no-await-in-loop
       await Bun.sleep(1);
     }
   };

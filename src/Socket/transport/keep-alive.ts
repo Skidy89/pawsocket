@@ -26,13 +26,17 @@ export class KeepAlive {
   }
 
   received() {
-    if (!this.running) return;
+    if (!this.running) {
+      return;
+    }
     this.clearDead();
     this.scheduleIdle();
   }
 
   expectReply() {
-    if (!this.running) return;
+    if (!this.running) {
+      return;
+    }
     this.deadTimer ??= setTimeout(() => {
       this.stop();
       this.options.onDead();
@@ -49,7 +53,9 @@ export class KeepAlive {
     this.idleTimer = setTimeout(
       () => {
         this.scheduleIdle();
-        if (!this.options.isBusy()) this.options.ping();
+        if (!this.options.isBusy()) {
+          this.options.ping();
+        }
       },
       this.options.idleMs * (1 + Math.random()),
     );

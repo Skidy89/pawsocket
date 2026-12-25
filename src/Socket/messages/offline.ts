@@ -28,7 +28,9 @@ export class OfflineCatchUp {
       this.stop();
       const count = Number(getChild(node, "offline")?.attrs["count"] ?? 0);
       this.sock.logger?.log("[OFFLINE] done, stanzas handled:", count);
-      this.sock.trustCaches().catch((error) => this.sock.reportError(error));
+      this.sock
+        .trustCaches()
+        .catch((error: unknown) => this.sock.reportError(error));
       this.sock.emit("offline", { count });
     });
   }
@@ -40,7 +42,9 @@ export class OfflineCatchUp {
   }
 
   note(node: BinaryNode) {
-    if (!this.active || node.attrs["offline"] === undefined) return;
+    if (!this.active || node.attrs["offline"] === undefined) {
+      return;
+    }
     this.received++;
     const isComplete = this.received >= OFFLINE_BATCH_SIZE;
     if (isComplete && this.sock.config.features.has("EagerOffline")) {
@@ -71,7 +75,9 @@ export class OfflineCatchUp {
         "[OFFLINE] batch not requested",
         toError(error).message,
       );
-      if (this.sock.state === "open") this.requestLater();
+      if (this.sock.state === "open") {
+        this.requestLater();
+      }
     }
   }
 
@@ -79,7 +85,9 @@ export class OfflineCatchUp {
     this.clearTimer();
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      if (this.active) this.requestBatch();
+      if (this.active) {
+        this.requestBatch();
+      }
     }, OFFLINE_BATCH_DEBOUNCE_MS);
   }
 

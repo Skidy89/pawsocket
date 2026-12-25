@@ -13,7 +13,9 @@ import type { GroupInfo, GroupParticipant, GroupUpdate } from "./types";
 
 const parseParticipant = ({ attrs }: BinaryNode): GroupParticipant[] => {
   const jid = attrs["jid"];
-  if (!jid) return [];
+  if (!jid) {
+    return [];
+  }
   const pair =
     pairFrom(jid, attrs["phone_number"]) ?? pairFrom(jid, attrs["lid"]);
   return [
@@ -40,7 +42,9 @@ const isApprovalOn = (mode: BinaryNode | undefined) =>
 export const parseGroupInfo = (group: BinaryNode): GroupInfo => {
   const { attrs } = group;
   const id = attrs["id"];
-  if (!id) throw new Error("Missing group id");
+  if (!id) {
+    throw new Error("Missing group id");
+  }
   const description = getChild(group, "description");
   const parent = getChild(group, "parent");
   return {
@@ -101,7 +105,9 @@ export const parseGroupUpdate = (
   switch (child.tag) {
     case "create": {
       const group = getChild(child, "group");
-      if (!group) throw new Error("Missing group in create notification");
+      if (!group) {
+        throw new Error("Missing group in create notification");
+      }
       return { action: "create", group: parseGroupInfo(group) };
     }
     case "add":

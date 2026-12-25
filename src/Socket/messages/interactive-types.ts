@@ -496,7 +496,9 @@ export type InteractiveButtonName = keyof InteractiveButtonParams;
 export type InteractiveButton<
   Name extends InteractiveButtonName = InteractiveButtonName,
 > = {
-  [K in Name]: {} extends InteractiveButtonParams[K]
+  [K in Name]: Partial<
+    InteractiveButtonParams[K]
+  > extends InteractiveButtonParams[K]
     ? { name: K; params?: InteractiveButtonParams[K] }
     : { name: K; params: InteractiveButtonParams[K] };
 }[Name];

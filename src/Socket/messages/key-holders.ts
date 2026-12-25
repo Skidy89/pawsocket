@@ -27,7 +27,9 @@ export class SenderKeyHolders {
 
   add(group: string, devices: Iterable<string>) {
     const holders = this.groups.get(group);
-    if (!holders) return;
+    if (!holders) {
+      return;
+    }
     for (const device of devices) {
       holders.set(device, true);
       this.unsaved.add(group);
@@ -35,19 +37,25 @@ export class SenderKeyHolders {
   }
 
   async save(group: string) {
-    if (this.unsaved.has(group)) await this.tryWrite([group]);
+    if (this.unsaved.has(group)) {
+      await this.tryWrite([group]);
+    }
   }
 
   async forget(group: string) {
     await this.load();
-    if (this.groups.delete(group)) await this.tryWrite([group]);
+    if (this.groups.delete(group)) {
+      await this.tryWrite([group]);
+    }
   }
 
   async shareAgain(group: string, device: string) {
     await this.load();
 
     const holders = this.groups.get(group);
-    if (!holders?.get(device)) return;
+    if (!holders?.get(device)) {
+      return;
+    }
 
     holders.set(device, false);
     await this.tryWrite([group]);
@@ -66,8 +74,8 @@ export class SenderKeyHolders {
     await this.tryWrite(changed);
   }
 
-  private load(): Promise<void> {
-    this.loading ??= this.read().catch((error) => {
+  private async load(): Promise<void> {
+    this.loading ??= this.read().catch((error: unknown) => {
       this.loading = undefined;
       throw error;
     });
@@ -78,7 +86,9 @@ export class SenderKeyHolders {
     const { keys } = this.sock.auth;
     const index = await keys.get("sender-key-holders", [INDEX]);
     const groups = Object.keys(index.get(INDEX) ?? {});
-    if (!groups.length) return;
+    if (!groups.length) {
+      return;
+    }
     const saved = await keys.get("sender-key-holders", groups);
     for (const [group, holders] of saved) {
       this.groups.set(group, new Map(Object.entries(holders)));
@@ -86,16 +96,20 @@ export class SenderKeyHolders {
   }
 
   private async tryWrite(groups: readonly string[]) {
-    if (!groups.length) return;
+    if (!groups.length) {
+      return;
+    }
     try {
       await this.write(groups);
     } catch (error) {
-      for (const group of groups) this.unsaved.add(group);
+      for (const group of groups) {
+        this.unsaved.add(group);
+      }
       this.sock.reportError(error);
     }
   }
 
-  private write(groups: readonly string[]): Promise<void> {
+  private async write(groups: readonly string[]): Promise<void> {
     return this.writes.run(INDEX, async () => {
       const index = Object.fromEntries(
         Array.from(this.groups.keys(), (group) => [group, true]),

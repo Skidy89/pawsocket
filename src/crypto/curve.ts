@@ -16,6 +16,7 @@ import {
   verifySignature,
   type KeyPairIn,
 } from "@skidy89/signal-protocol";
+import { asBuffer } from "../utils/WABinary/binary-node";
 
 /** a Curve25519 key pair; pubKey is the bare 32-byte key, without the 0x05 prefix */
 export type KeyPair = KeyPairIn;
@@ -45,13 +46,13 @@ export const Curve = {
     (await generateKeyPairsAsync(count)).map(withoutPrefix),
   sharedKey: (privateKey: Uint8Array, publicKey: Uint8Array) => {
     const shared = calculateAgreement(
-      publicKey as Buffer,
-      privateKey as Buffer,
+      asBuffer(publicKey),
+      asBuffer(privateKey),
     );
     return shared;
   },
   sign: (privateKey: Uint8Array, buf: Uint8Array) =>
-    signMessage(privateKey as Buffer, buf as Buffer),
+    signMessage(asBuffer(privateKey), asBuffer(buf)),
   /**
    * true only for a valid signature. @skidy89/signal-protocol throws on a wrong or
    * malformed signature instead of returning false, so callers that branch on the
@@ -60,7 +61,7 @@ export const Curve = {
   verify: (
     pubKey: Uint8Array,
     message: Uint8Array,
-    signature: Uint8Array,
+    signature: Uint8Array | undefined,
   ): boolean => {
     // @skidy89/signal-protocol <= 0.0.3 panics (and aborts the whole process) on a public
     // key of the wrong length, so malformed input is rejected before it reaches native code
@@ -72,10 +73,10 @@ export const Curve = {
       return (
         // 0.0.6 order: (signature, pubKey, message)
         verifySignature(
-          signature as Buffer,
-          pubKey as Buffer,
-          message as Buffer,
-        ) === true
+          asBuffer(signature),
+          asBuffer(pubKey),
+          asBuffer(message),
+        )
       );
     } catch {
       return false;
@@ -230,7 +231,7 @@ export function hkdf(
 
 const pbkdf2Async = promisify(pbkdf2);
 
-export function derivePairingCodeKey(
+export async function derivePairingCodeKey(
   pairingCode: string,
   salt: Buffer,
 ): Promise<Buffer> {

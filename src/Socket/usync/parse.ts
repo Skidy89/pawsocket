@@ -52,7 +52,9 @@ const childText = (node: BinaryNode | undefined, tag: string) =>
 
 const parseError = (node: BinaryNode): USyncError | undefined => {
   const error = getChild(node, "error");
-  if (!error) return undefined;
+  if (!error) {
+    return undefined;
+  }
   const backoff = toNumber(error.attrs["backoff"]);
   return {
     code: toNumber(error.attrs["code"]) ?? 0,
@@ -72,7 +74,9 @@ const parseDeviceList = (node: BinaryNode) => {
   const devices: USyncDevice[] = [];
   for (const { attrs } of getChildren(node, "device")) {
     const id = toNumber(attrs["id"]);
-    if (id === undefined) continue;
+    if (id === undefined) {
+      continue;
+    }
     devices.push({
       id,
       keyIndex: toNumber(attrs["key-index"]),
@@ -96,7 +100,9 @@ const parseDevices = (node: BinaryNode): USyncDevices => {
 };
 
 const parseCertificate = (bytes: Uint8Array | undefined) => {
-  if (!bytes?.length) return undefined;
+  if (!bytes?.length) {
+    return undefined;
+  }
   const { details } = proto.VerifiedNameCertificate.decode(bytes);
   return details && proto.VerifiedNameCertificate_Details.decode(details);
 };
@@ -169,7 +175,9 @@ const parseFeatures = (node: BinaryNode) => {
   const features = new Map<FeatureName, string>();
   for (const name of FEATURE_NAMES) {
     const value = getChild(node, name)?.attrs["value"];
-    if (value !== undefined) features.set(name, value);
+    if (value !== undefined) {
+      features.set(name, value);
+    }
   }
   return features;
 };
@@ -251,10 +259,15 @@ const parseUser = (node: BinaryNode): USyncEntry => {
   };
   for (const name of PROTOCOL_NAMES) {
     const child = getChild(node, name);
-    if (!child) continue;
+    if (!child) {
+      continue;
+    }
     const error = parseError(child);
-    if (error) entry.errors.set(name, error);
-    else readProtocol(entry, name, child);
+    if (error) {
+      entry.errors.set(name, error);
+    } else {
+      readProtocol(entry, name, child);
+    }
   }
   return entry;
 };
@@ -269,11 +282,16 @@ export const parseUSyncResult = (response: BinaryNode): USyncResult => {
   };
   for (const name of PROTOCOL_NAMES) {
     const node = getChild(summary, name);
-    if (!node) continue;
+    if (!node) {
+      continue;
+    }
     const error = parseError(node);
     const refresh = toNumber(node.attrs["refresh"]);
-    if (error) result.errors.set(name, error);
-    else if (refresh !== undefined) result.refreshSeconds.set(name, refresh);
+    if (error) {
+      result.errors.set(name, error);
+    } else if (refresh !== undefined) {
+      result.refreshSeconds.set(name, refresh);
+    }
   }
   for (const user of getChildren(getChild(usync, "list"), "user")) {
     if (user.attrs["jid"] || getChild(user, "contact")) {

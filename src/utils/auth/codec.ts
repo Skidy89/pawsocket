@@ -1,9 +1,20 @@
 import * as authproto from "../../../AuthProto";
+import type { GroupInfo } from "../../Socket/notifications/types";
 import type { KeyPair } from "../../crypto";
-import type { AuthCreds, SignalKeyType, SignalKeyTypes } from "./login";
+import type {
+  AppStateEntry,
+  AppStateVersion,
+  AuthCreds,
+  DeviceList,
+  SavedRecord,
+  SignalKeyType,
+  SignalKeyTypes,
+} from "./login";
 
 const required = <T>(value: T | undefined, name: string): T => {
-  if (value === undefined) throw new Error(`Saved session is missing ${name}`);
+  if (value === undefined) {
+    throw new Error(`Saved session is missing ${name}`);
+  }
   return value;
 };
 
@@ -14,6 +25,44 @@ const toKeyPair = (
   pubKey: required(keyPair?.pubKey, `${name}.pubKey`),
   privKey: required(keyPair?.privKey, `${name}.privKey`),
 });
+
+interface SavedToken {
+  token: string;
+  timestamp?: string;
+  senderTimestamp?: number;
+}
+
+const isObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null;
+
+const isHolders = (value: unknown): value is Record<string, boolean> =>
+  isObject(value) && !Array.isArray(value);
+
+const isSavedRecord = <V>(value: unknown): value is SavedRecord<V> =>
+  isObject(value) && "epoch" in value && typeof value.epoch === "string";
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const isAppStateVersion = (value: unknown): value is AppStateVersion =>
+  isObject(value) && "version" in value && "hash" in value;
+
+const isAppStateEntry = (value: unknown): value is AppStateEntry =>
+  isObject(value) && "valueMac" in value && "value" in value;
+
+const isSavedToken = (value: unknown): value is SavedToken =>
+  isObject(value) && "token" in value && typeof value.token === "string";
+
+const readJson = <T>(
+  bytes: Uint8Array,
+  isValid: (value: unknown) => value is T,
+): T => {
+  const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf-8"));
+  if (!isValid(value)) {
+    throw new Error("Saved key has an unexpected format");
+  }
+  return value;
+};
 
 export const encodeCreds = (creds: AuthCreds): Uint8Array =>
   authproto.Creds.encode({
@@ -103,15 +152,15 @@ export const keyCodecs: {
   },
   "sender-key-holders": {
     encode: (holders) => Buffer.from(JSON.stringify(holders)),
-    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+    decode: (bytes) => readJson(bytes, isHolders),
   },
   "device-list": {
     encode: (record) => Buffer.from(JSON.stringify(record)),
-    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+    decode: (bytes) => readJson(bytes, isSavedRecord<DeviceList>),
   },
   "group-info": {
     encode: (record) => Buffer.from(JSON.stringify(record)),
-    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+    decode: (bytes) => readJson(bytes, isSavedRecord<GroupInfo>),
   },
   tctoken: {
     encode: (record) =>
@@ -123,7 +172,7 @@ export const keyCodecs: {
         }),
       ),
     decode: (bytes) => {
-      const record = JSON.parse(Buffer.from(bytes).toString("utf-8"));
+      const record = readJson(bytes, isSavedToken);
       return {
         senderTimestamp: record.senderTimestamp,
         timestamp: record.timestamp,
@@ -137,15 +186,15 @@ export const keyCodecs: {
   },
   "app-state-key-ids": {
     encode: (record) => Buffer.from(JSON.stringify(record)),
-    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+    decode: (bytes) => readJson(bytes, isStrings),
   },
   "app-state-version": {
     encode: (record) => Buffer.from(JSON.stringify(record)),
-    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+    decode: (bytes) => readJson(bytes, isAppStateVersion),
   },
   "app-state-entry": {
     encode: (record) => Buffer.from(JSON.stringify(record)),
-    decode: (bytes) => JSON.parse(Buffer.from(bytes).toString("utf-8")),
+    decode: (bytes) => readJson(bytes, isAppStateEntry),
   },
 };
 

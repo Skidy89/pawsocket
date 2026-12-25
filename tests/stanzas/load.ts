@@ -5,7 +5,9 @@ import * as path from "node:path";
 export const loadFixture =
   (extra: Record<string, string> = {}) =>
   (name: string): string | undefined => {
-    if (extra[name] !== undefined) return extra[name];
+    if (extra[name] !== undefined) {
+      return extra[name];
+    }
     const file = path.join(import.meta.dir, "fixtures", `${name}.js`);
     return existsSync(file) ? readFileSync(file, "utf8") : undefined;
   };

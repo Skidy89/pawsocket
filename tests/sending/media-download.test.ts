@@ -29,7 +29,9 @@ const describeMedia = (data: Buffer, encrypted: Buffer) => ({
 
 const restores: (() => void)[] = [];
 afterEach(() => {
-  for (const restore of restores.splice(0)) restore();
+  for (const restore of restores.splice(0)) {
+    restore();
+  }
 });
 
 /** a server; gives each answer once */
@@ -43,7 +45,12 @@ const serve = (...answers: (Response | Error)[]) => {
     urls.push(String(url));
     signals.push(init?.signal);
     const answer = answers.shift();
-    if (!answer || answer instanceof Error) throw answer;
+    if (!answer) {
+      throw new Error("No answer left");
+    }
+    if (answer instanceof Error) {
+      throw answer;
+    }
     return answer;
   }) as unknown as typeof fetch);
   restores.push(() => spy.mockRestore());
@@ -56,8 +63,11 @@ const inParts = (data: Buffer, size: number) => {
     new ReadableStream<Uint8Array>(
       {
         pull(controller) {
-          if (at >= data.length) controller.close();
-          else controller.enqueue(data.subarray(at, (at += size)));
+          if (at >= data.length) {
+            controller.close();
+          } else {
+            controller.enqueue(data.subarray(at, (at += size)));
+          }
         },
       },
       { highWaterMark: 0 },
@@ -163,10 +173,10 @@ describe("sock.downloadMedia", () => {
   const setup = () => {
     const sock = new Socket();
     const update = spyOn(sock.mediaConn, "updateMediaMessage");
-    update.mockImplementation(async (message) => {
-      message.message!.ephemeralMessage!.message!.imageMessage!.directPath =
+    update.mockImplementation(async (gone) => {
+      gone.message!.ephemeralMessage!.message!.imageMessage!.directPath =
         "/v/2";
-      return message;
+      return gone;
     });
     return { sock, update };
   };

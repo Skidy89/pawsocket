@@ -56,25 +56,27 @@ const isSupported = (message: WAMessage) => {
   return !!(
     content &&
     (content.conversation ||
-      content.extendedTextMessage ||
-      content.imageMessage ||
-      content.audioMessage ||
-      content.videoMessage ||
-      content.ptvMessage ||
-      content.documentMessage ||
-      content.stickerMessage ||
-      content.contactMessage ||
-      content.contactsArrayMessage ||
-      content.locationMessage ||
-      content.liveLocationMessage ||
-      content.groupInviteMessage ||
-      content.albumMessage ||
-      content.pollCreationMessage ||
-      content.pollCreationMessageV2 ||
-      content.pollCreationMessageV3 ||
-      content.pollUpdateMessage ||
-      content.pollAddOptionMessage ||
-      content.eventMessage ||
+      !!(
+        content.extendedTextMessage ??
+        content.imageMessage ??
+        content.audioMessage ??
+        content.videoMessage ??
+        content.ptvMessage ??
+        content.documentMessage ??
+        content.stickerMessage ??
+        content.contactMessage ??
+        content.contactsArrayMessage ??
+        content.locationMessage ??
+        content.liveLocationMessage ??
+        content.groupInviteMessage ??
+        content.albumMessage ??
+        content.pollCreationMessage ??
+        content.pollCreationMessageV2 ??
+        content.pollCreationMessageV3 ??
+        content.pollUpdateMessage ??
+        content.pollAddOptionMessage ??
+        content.eventMessage
+      ) ||
       content.protocolMessage?.type ===
         proto.Message_ProtocolMessage_Type.REVOKE)
   );
@@ -102,7 +104,8 @@ const isTooOld = (message: WAMessage, now: number) => {
 const readAssociatedList = (data: Uint8Array) => {
   const reader = new BinaryReader(data);
   const messages: WAMessage[] = [];
-  let associationType = 0;
+  let associationType: proto.MessageAssociation_AssociationType =
+    proto.MessageAssociation_AssociationType.UNKNOWN;
   while (reader.pos < reader.len) {
     const tag = reader.uint32();
     if (tag === ASSOCIATED_LIST_TAG.message) {
@@ -148,7 +151,9 @@ export const readGroupHistory = (
         add(proto.WebMessageInfo.decode(reader.bytes()), true);
         break;
       case GROUP_HISTORY_TAG.associatedList:
-        for (const message of readAssociatedList(reader.bytes())) add(message);
+        for (const message of readAssociatedList(reader.bytes())) {
+          add(message);
+        }
         break;
       default:
         reader.skip(tag & 7, tag >>> 3);

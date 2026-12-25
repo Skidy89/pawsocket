@@ -33,7 +33,7 @@
   },
   "scripts": {
     "typecheck": "bun check",
-    "lint": "eslint src",
+    "lint": "bun lint",
     "build": "bun scripts/build-aot.ts",
     "build:bin": "bun compile ./example/_live.ts --outfile ./out/pawsocket --trim --minify --disallow-code-generation-from-strings=strict",
     "build:lib": "bun build --library --target=bun",
@@ -45,18 +45,9 @@
     "example": "bun example/_live.ts sqlite"
   },
   "devDependencies": {
-    "@babel/eslint-parser": "^8.1.8",
-    "@babel/parser": "^8.1.9",
-    "@babel/plugin-syntax-typescript": "^8.1.5",
-    "@eslint/js": "^10.0.1",
     "@types/bun": "latest",
     "@types/qrcode-terminal": "^0.12.2",
     "acorn": "^8.19.2",
-    "eslint": "^10.17.0",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-promise": "^7.3.0",
-    "eslint-plugin-unicorn": "^81.0.2",
-    "globals": "^17.15.0",
     "protobufjs": "^8.8.1",
     "ts-proto": "^2.25.0",
     "typescript": "^7.1.2"

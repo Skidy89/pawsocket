@@ -47,7 +47,9 @@ describe("receiving", () => {
       isOnline: false,
     });
     const now = presence({ from: USER, type: "unavailable" });
-    if (now?.type !== "availability") throw new Error("Not an availability");
+    if (now?.type !== "availability") {
+      throw new Error("Not an availability");
+    }
     expect(now.lastSeen).toBeGreaterThan(unixTimestampSeconds() - 5);
   });
 

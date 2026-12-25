@@ -12,21 +12,45 @@ export interface MessageKind {
 }
 
 const mediaTypeOf = (content: Message): string | undefined => {
-  if (content.imageMessage) return "image";
+  if (content.imageMessage) {
+    return "image";
+  }
   if (content.videoMessage) {
     return content.videoMessage.gifPlayback ? "gif" : "video";
   }
-  if (content.ptvMessage) return "ptv";
-  if (content.audioMessage) return content.audioMessage.ptt ? "ptt" : "audio";
-  if (content.documentMessage) return "document";
-  if (content.stickerMessage) return "sticker";
-  if (content.stickerPackMessage) return "sticker_pack";
-  if (content.contactMessage) return "vcard";
-  if (content.contactsArrayMessage) return "contact_array";
-  if (content.liveLocationMessage) return "livelocation";
-  if (content.locationMessage) return "location";
-  if (content.groupInviteMessage) return "url";
-  if (content.extendedTextMessage?.matchedText) return "url";
+  if (content.ptvMessage) {
+    return "ptv";
+  }
+  if (content.audioMessage) {
+    return content.audioMessage.ptt ? "ptt" : "audio";
+  }
+  if (content.documentMessage) {
+    return "document";
+  }
+  if (content.stickerMessage) {
+    return "sticker";
+  }
+  if (content.stickerPackMessage) {
+    return "sticker_pack";
+  }
+  if (content.contactMessage) {
+    return "vcard";
+  }
+  if (content.contactsArrayMessage) {
+    return "contact_array";
+  }
+  if (content.liveLocationMessage) {
+    return "livelocation";
+  }
+  if (content.locationMessage) {
+    return "location";
+  }
+  if (content.groupInviteMessage) {
+    return "url";
+  }
+  if (content.extendedTextMessage?.matchedText) {
+    return "url";
+  }
   return undefined;
 };
 
@@ -34,7 +58,9 @@ const typeOf = (
   content: Message,
   mediaType: string | undefined,
 ): MessageKind["type"] => {
-  if (content.reactionMessage || content.encReactionMessage) return "reaction";
+  if (content.reactionMessage || content.encReactionMessage) {
+    return "reaction";
+  }
   if (
     content.pollCreationMessage ||
     content.pollCreationMessageV2 ||
@@ -43,7 +69,9 @@ const typeOf = (
   ) {
     return "poll";
   }
-  if (content.eventMessage) return "event";
+  if (content.eventMessage) {
+    return "event";
+  }
   return mediaType ? "media" : "text";
 };
 
@@ -54,13 +82,13 @@ export const kindOf = (message: Message): MessageKind => {
     type: typeOf(content, mediaType),
     mediaType,
     isHidden: !!(
-      message.editedMessage ||
-      content.reactionMessage ||
-      content.encReactionMessage ||
-      content.pollUpdateMessage ||
-      content.pinInChatMessage ||
-      content.keepInChatMessage ||
-      content.protocolMessage?.editedMessage ||
+      message.editedMessage ??
+      content.reactionMessage ??
+      content.encReactionMessage ??
+      content.pollUpdateMessage ??
+      content.pinInChatMessage ??
+      content.keepInChatMessage ??
+      content.protocolMessage?.editedMessage ??
       isGroupRootKeyProtocolType(content.protocolMessage?.type)
     ),
   };

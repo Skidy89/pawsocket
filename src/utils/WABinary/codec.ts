@@ -51,7 +51,9 @@ const TOKENS = new Map<string, number>();
 const addTokens = (tokens: readonly string[], base: number) => {
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
-    if (token) TOKENS.set(token, base | index);
+    if (token) {
+      TOKENS.set(token, base | index);
+    }
   }
 };
 addTokens(SINGLE_BYTE_TOKENS, 0);
@@ -78,13 +80,19 @@ const utf8 = new TextDecoder("utf-8", { fatal: true });
 /** what Rust's `str::parse::<u8>` accepts */
 const isU8 = (text: string) => {
   let i = text.charCodeAt(0) === 43 ? 1 : 0;
-  if (i === text.length) return false;
+  if (i === text.length) {
+    return false;
+  }
   let value = 0;
   for (; i < text.length; i++) {
     const digit = text.charCodeAt(i) - 48;
-    if (digit < 0 || digit > 9) return false;
+    if (digit < 0 || digit > 9) {
+      return false;
+    }
     value = value * 10 + digit;
-    if (value > 255) return false;
+    if (value > 255) {
+      return false;
+    }
   }
   return true;
 };
@@ -109,20 +117,26 @@ class Reader {
     const pos: number = this.pos;
     const value = this.buf[pos];
     this.pos = pos + 1;
-    if (value === undefined) throw new Error("Unexpected end of node");
+    if (value === undefined) {
+      throw new Error("Unexpected end of node");
+    }
     return value;
   }
 
   private int(bytes: number): number {
     let value = 0;
-    for (let i = 0; i < bytes; i++) value = value * 256 + this.byte();
+    for (let i = 0; i < bytes; i++) {
+      value = value * 256 + this.byte();
+    }
     return value;
   }
 
   private bytes(length: number): Buffer {
     const start: number = this.pos;
     const end = start + length;
-    if (end > this.buf.length) throw new Error("Unexpected end of node");
+    if (end > this.buf.length) {
+      throw new Error("Unexpected end of node");
+    }
     this.pos = end;
     return this.raw.subarray(start, end);
   }
@@ -131,24 +145,38 @@ class Reader {
     const { buf } = this;
     const start: number = this.pos;
     const end = start + length;
-    if (end > buf.length) throw new Error("Unexpected end of node");
+    if (end > buf.length) {
+      throw new Error("Unexpected end of node");
+    }
     this.pos = end;
     for (let i = start; i < end; i++) {
-      if (buf[i]! > 0x7f) return utf8.decode(buf.subarray(start, end));
+      if ((buf[i] ?? 0) > 0x7f) {
+        return utf8.decode(buf.subarray(start, end));
+      }
     }
     return this.raw.toString("latin1", start, end);
   }
 
   private binaryLength(tag: number): number {
-    if (tag === BINARY_8) return this.byte();
-    if (tag === BINARY_20) return this.int(3) & 0xfffff;
+    if (tag === BINARY_8) {
+      return this.byte();
+    }
+    if (tag === BINARY_20) {
+      return this.int(3) & 0xfffff;
+    }
     return this.int(4);
   }
 
   private listSize(tag: number): number {
-    if (tag === LIST_EMPTY) return 0;
-    if (tag === LIST_8) return this.byte();
-    if (tag === LIST_16) return this.int(2);
+    if (tag === LIST_EMPTY) {
+      return 0;
+    }
+    if (tag === LIST_8) {
+      return this.byte();
+    }
+    if (tag === LIST_16) {
+      return this.int(2);
+    }
     throw new Error(`Invalid list tag ${tag}`);
   }
 
@@ -159,14 +187,18 @@ class Reader {
     for (let left = head & 0x7f; left > 0; left--) {
       const byte = this.byte();
       const pair = pairs[byte];
-      if (!pair) throw new Error(`Invalid packed byte ${byte}`);
+      if (!pair) {
+        throw new Error(`Invalid packed byte ${byte}`);
+      }
       out += pair;
     }
     return head & 0x80 ? out.slice(0, -1) : out;
   }
 
   private jid(user: string | undefined, server: string, device: number) {
-    if (!user) return server;
+    if (!user) {
+      return server;
+    }
     return device > 0 ? `${user}:${device}@${server}` : `${user}@${server}`;
   }
 
@@ -176,58 +208,85 @@ class Reader {
   }
 
   private stringOf(tag: number): string | undefined {
-    if (tag > LIST_EMPTY && tag < DICTIONARY_0) return SINGLE_BYTE_TOKENS[tag];
-    if (tag === LIST_EMPTY) return undefined;
+    if (tag > LIST_EMPTY && tag < DICTIONARY_0) {
+      return SINGLE_BYTE_TOKENS[tag];
+    }
+    if (tag === LIST_EMPTY) {
+      return undefined;
+    }
     if (tag === BINARY_8 || tag === BINARY_20 || tag === BINARY_32) {
       return this.text(this.binaryLength(tag));
     }
-    if (tag === NIBBLE_8 || tag === HEX_8) return this.packed(tag);
+    if (tag === NIBBLE_8 || tag === HEX_8) {
+      return this.packed(tag);
+    }
     if (tag === JID_PAIR) {
       const user = this.string();
       const server = KNOWN_SERVERS.get(this.string() ?? "");
-      if (!server) throw new Error("JID_PAIR with an unknown server");
+      if (!server) {
+        throw new Error("JID_PAIR with an unknown server");
+      }
       return this.jid(user, server, 0);
     }
     if (tag === AD_JID) {
       const domain = this.byte();
       const device = this.byte();
       const user = this.string();
-      if (user === undefined) throw new Error("AD_JID without a user");
+      if (user === undefined) {
+        throw new Error("AD_JID without a user");
+      }
       return this.jid(user, adServer(domain), device);
     }
     if (tag === INTEROP_JID || tag === FB_JID) {
       const user = this.string();
-      if (user === undefined) throw new Error("JID without a user");
+      if (user === undefined) {
+        throw new Error("JID without a user");
+      }
       const device = this.int(2);
       const expected = tag === INTEROP_JID ? "interop" : "msgr";
-      if (tag === INTEROP_JID) this.int(2);
-      if (this.string() !== expected)
+      if (tag === INTEROP_JID) {
+        this.int(2);
+      }
+      if (this.string() !== expected) {
         throw new Error(`Invalid ${expected} JID`);
+      }
       return this.jid(user, expected, device);
     }
     if (tag >= DICTIONARY_0 && tag <= DICTIONARY_3) {
       const token = DOUBLE_BYTE_TOKENS[tag - DICTIONARY_0]?.[this.byte()];
-      if (token === undefined) throw new Error(`Invalid token ${tag}`);
+      if (token === undefined) {
+        throw new Error(`Invalid token ${tag}`);
+      }
       return token;
     }
     throw new Error(`Invalid token ${tag}`);
   }
 
   node(depth = 0): BinaryNode {
-    if (depth >= MAX_DEPTH) throw new Error("Node nesting too deep");
+    if (depth >= MAX_DEPTH) {
+      throw new Error("Node nesting too deep");
+    }
     const size = this.listSize(this.byte());
-    if (!size) throw new Error("Invalid node");
+    if (!size) {
+      throw new Error("Invalid node");
+    }
     const tag = this.string();
-    if (tag === undefined) throw new Error("Invalid node");
+    if (tag === undefined) {
+      throw new Error("Invalid node");
+    }
 
     const attrs: Record<string, string> = {};
     for (let left = (size - 1) >> 1; left > 0; left--) {
       const key = this.string();
-      if (key === undefined) throw new Error("Attribute key is not a string");
+      if (key === undefined) {
+        throw new Error("Attribute key is not a string");
+      }
       // eslint-disable-next-line no-restricted-syntax -- attrs is the protocol's open map; a Map would cost every reader
       attrs[key] = this.string() ?? "";
     }
-    if (size % 2) return toNode(tag, attrs, undefined);
+    if (size % 2) {
+      return toNode(tag, attrs, undefined);
+    }
 
     const contentTag = this.byte();
     if (contentTag === LIST_8 || contentTag === LIST_16) {
@@ -249,22 +308,39 @@ class Reader {
 }
 
 const adServer = (domain: number) => {
-  if (domain === 0) return PN_SERVER;
-  if (domain === 1) return "lid";
-  if (domain === 129) return "hosted.lid";
-  if (domain === 128 || (domain & 129) === 128) return "hosted";
+  if (domain === 0) {
+    return PN_SERVER;
+  }
+  if (domain === 1) {
+    return "lid";
+  }
+  if (domain === 129) {
+    return "hosted.lid";
+  }
+  if (domain === 128 || (domain & 129) === 128) {
+    return "hosted";
+  }
   throw new Error(`Invalid AD_JID domain ${domain}`);
 };
 
 /** decodes a decrypted frame: its flag byte, then the node, inflated if the flag says so */
 export const decodeBinaryNode = (frame: Uint8Array): BinaryNode => {
-  if (!frame.length) throw new Error("Empty frame");
+  if (!frame.length) {
+    throw new Error("Empty frame");
+  }
   let body = Buffer.from(frame.buffer, frame.byteOffset + 1, frame.length - 1);
-  if (frame[0]! & FLAG_COMPRESSED) {
+  if ((frame[0] ?? 0) & FLAG_COMPRESSED) {
     body = inflateSync(body, { maxOutputLength: MAX_INFLATED });
   }
   return new Reader(body).node();
 };
+
+type AttrValue = string | number | boolean | bigint | null | undefined;
+
+const isAttrs = (value: unknown): value is Record<string, AttrValue> =>
+  typeof value === "object" && value !== null;
+
+const isPresent = (value: unknown) => value !== undefined && value !== null;
 
 class Writer {
   private pos = 0;
@@ -281,7 +357,9 @@ class Writer {
 
   private reserve(bytes: number) {
     const needed = this.pos + bytes;
-    if (needed <= this.buf.length) return;
+    if (needed <= this.buf.length) {
+      return;
+    }
     const grown = Buffer.allocUnsafeSlow(Math.max(this.buf.length * 2, needed));
     const buf = new Uint8Array(grown.buffer);
     buf.set(this.buf.subarray(0, this.pos));
@@ -360,16 +438,26 @@ class Writer {
       this.byte(0);
       return;
     }
-    if (text.length > PACKED_MAX)
-      return this.text(text, Buffer.byteLength(text));
+    if (text.length > PACKED_MAX) {
+      this.text(text, Buffer.byteLength(text));
+      return;
+    }
     const token = TOKENS.get(text);
     if (token !== undefined) {
-      if (token > 0xff) this.byte(DICTIONARY_0 + (token >> 8) - 1);
+      if (token > 0xff) {
+        this.byte(DICTIONARY_0 + (token >> 8) - 1);
+      }
       this.byte(token & 0xff);
       return;
     }
-    if (isNibble(text)) return this.packed(text, NIBBLE_8);
-    if (isHex(text)) return this.packed(text, HEX_8);
+    if (isNibble(text)) {
+      this.packed(text, NIBBLE_8);
+      return;
+    }
+    if (isHex(text)) {
+      this.packed(text, HEX_8);
+      return;
+    }
     const length = Buffer.byteLength(text);
     if (length > PACKED_MAX || length > MAX_JID_LENGTH || !this.jid(text)) {
       this.text(text, length);
@@ -379,7 +467,9 @@ class Writer {
   /** writes `text` as a JID if it has an @; mirrors skid-signal's parse_jid_meta */
   private jid(text: string): boolean {
     const at = text.indexOf("@");
-    if (at < 0) return false;
+    if (at < 0) {
+      return false;
+    }
     const rawServer = text.slice(at + 1);
     const server = KNOWN_SERVERS.get(rawServer);
     let user = text.slice(0, at);
@@ -399,7 +489,9 @@ class Writer {
       server === "hosted.lid"
     ) {
       const dot = user.lastIndexOf(".");
-      if (dot >= 0 && isU8(user.slice(dot + 1))) user = user.slice(0, dot);
+      if (dot >= 0 && isU8(user.slice(dot + 1))) {
+        user = user.slice(0, dot);
+      }
     }
     const domain = server === undefined ? undefined : AD_DOMAINS.get(server);
     if (device !== undefined && domain !== undefined) {
@@ -409,36 +501,50 @@ class Writer {
       this.string(user);
     } else {
       this.byte(JID_PAIR);
-      if (user) this.string(user);
-      else this.byte(LIST_EMPTY);
+      if (user) {
+        this.string(user);
+      } else {
+        this.byte(LIST_EMPTY);
+      }
       this.string(server ?? rawServer);
     }
     return true;
   }
 
   node(node: BinaryNode, depth = 0) {
-    if (depth >= MAX_DEPTH) throw new Error("Node nesting too deep");
-    if (typeof node.tag !== "string")
+    if (depth >= MAX_DEPTH) {
+      throw new Error("Node nesting too deep");
+    }
+    if (typeof node.tag !== "string") {
       throw new Error("node.tag must be a string");
-    const attrs: Record<string, unknown> =
-      node.attrs && typeof node.attrs === "object" ? node.attrs : {};
+    }
+    const { attrs: given }: { attrs: unknown } = node;
+    const attrs = isAttrs(given) ? given : {};
     const pairs: string[] = [];
     for (const key of Object.keys(attrs)) {
       const value = attrs[key];
-      if (value === undefined || value === null) continue;
+      if (!isPresent(value)) {
+        continue;
+      }
       pairs.push(key, typeof value === "string" ? value : String(value));
     }
     const { content } = node;
-    const hasContent = content !== undefined && content !== null;
+    const hasContent = isPresent(content);
     this.list(1 + pairs.length + (hasContent ? 1 : 0));
     this.string(node.tag);
-    for (const text of pairs) this.string(text);
-    if (!hasContent) return;
+    for (const text of pairs) {
+      this.string(text);
+    }
+    if (!hasContent) {
+      return;
+    }
     if (typeof content === "string") {
       this.string(content);
     } else if (Array.isArray(content)) {
       this.list(content.length);
-      for (const child of content) this.node(child, depth + 1);
+      for (const child of content) {
+        this.node(child, depth + 1);
+      }
     } else if (content instanceof Uint8Array) {
       this.bytes(content);
     } else {
@@ -448,14 +554,18 @@ class Writer {
 }
 
 const nibbleOf = (code: number) => {
-  if (code >= 65) return code - 55;
+  if (code >= 65) {
+    return code - 55;
+  }
   return code >= 48 ? code - 48 : code - 35;
 };
 
 const isNibble = (text: string) => {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    if ((code < 48 || code > 57) && code !== 45 && code !== 46) return false;
+    if ((code < 48 || code > 57) && code !== 45 && code !== 46) {
+      return false;
+    }
   }
   return true;
 };
@@ -463,7 +573,9 @@ const isNibble = (text: string) => {
 const isHex = (text: string) => {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    if ((code < 48 || code > 57) && (code < 65 || code > 70)) return false;
+    if ((code < 48 || code > 57) && (code < 65 || code > 70)) {
+      return false;
+    }
   }
   return true;
 };

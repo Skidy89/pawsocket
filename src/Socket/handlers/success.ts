@@ -23,7 +23,7 @@ const parseSuccess = ({ attrs }: BinaryNode): LoginInfo => ({
   abprops: attrs["abprops"],
 });
 
-export const sendPassiveIq = (sock: Socket, tag: "active" | "passive") =>
+export const sendPassiveIq = async (sock: Socket, tag: "active" | "passive") =>
   sock.query({
     tag: "iq",
     attrs: { to: S_WHATSAPP_NET, type: "set", xmlns: "passive" },
@@ -60,7 +60,7 @@ export const handleSuccess = async (sock: Socket, node: BinaryNode) => {
     sock.logger?.warn("[PREKEYS] digest failed", toError(error).message);
   }
   sock.sendUnifiedSession();
-  void sock.tcTokens.refreshNctGate();
+  sock.props.fetch().catch((error: unknown) => sock.reportError(error));
 
   sock.logger?.log("[LOGIN] ready", info);
   sock.onReady();

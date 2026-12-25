@@ -28,7 +28,9 @@ const build = Bun.spawn(
   { cwd: root, stdout: "inherit", stderr: "inherit" },
 );
 const code = await build.exited;
-if (code !== 0) process.exit(code);
+if (code !== 0) {
+  process.exit(code);
+}
 
 if (existsSync(path.join(outdir, "index.aot.ts"))) {
   console.log("\nExisting AOT entry found: index.aot.ts");

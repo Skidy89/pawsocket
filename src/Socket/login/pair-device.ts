@@ -31,7 +31,7 @@ export const buildQRPayload = ({
   advSecret: string;
   browser: Browser;
 }) => {
-  if (!ref || !noise || !identityKey || !advSecret) {
+  if (!ref || !advSecret) {
     throw new Error("Missing required parameters for QR payload");
   }
   const B64Noise = Buffer.from(
@@ -73,7 +73,9 @@ export const rotateQrs = (
   let stopped = false;
 
   const next = (ms: number) => {
-    if (stopped) return;
+    if (stopped) {
+      return;
+    }
     const ref = refs[index++];
     if (!ref) {
       stopped = true;

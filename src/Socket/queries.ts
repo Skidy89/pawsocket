@@ -38,7 +38,7 @@ export class PendingQueries {
     return this.pending.size;
   }
 
-  add(id: string, timeoutMs: number): Promise<BinaryNode> {
+  async add(id: string, timeoutMs: number): Promise<BinaryNode> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.fail(id, new Error(`Query ${id} timed out after ${timeoutMs}ms`));
@@ -48,12 +48,20 @@ export class PendingQueries {
   }
 
   settle(node: BinaryNode): boolean {
-    if (node.tag === "ack") return this.settleAck(node);
-    if (node.tag !== "iq") return false;
+    if (node.tag === "ack") {
+      return this.settleAck(node);
+    }
+    if (node.tag !== "iq") {
+      return false;
+    }
     const { id, type } = node.attrs;
-    if (!id || (type !== "result" && type !== "error")) return false;
+    if (!id || (type !== "result" && type !== "error")) {
+      return false;
+    }
     const query = this.take(id);
-    if (!query) return false;
+    if (!query) {
+      return false;
+    }
 
     if (type === "result") {
       query.resolve(node);
@@ -72,11 +80,18 @@ export class PendingQueries {
 
   private settleAck(node: BinaryNode): boolean {
     const { id, class: kind, error } = node.attrs;
-    if (!id || kind !== "message") return false;
+    if (!id || kind !== "message") {
+      return false;
+    }
     const message = this.take(messageAckKey(id));
-    if (!message) return false;
-    if (error) message.reject(new MessageRefusedError(Number(error), node));
-    else message.resolve(node);
+    if (!message) {
+      return false;
+    }
+    if (error) {
+      message.reject(new MessageRefusedError(Number(error), node));
+    } else {
+      message.resolve(node);
+    }
     return true;
   }
 
@@ -85,12 +100,16 @@ export class PendingQueries {
   }
 
   failAll(error: Error) {
-    for (const id of this.pending.keys()) this.fail(id, error);
+    for (const id of this.pending.keys()) {
+      this.fail(id, error);
+    }
   }
 
   private take(id: string) {
     const query = this.pending.get(id);
-    if (!query) return undefined;
+    if (!query) {
+      return undefined;
+    }
     this.pending.delete(id);
     clearTimeout(query.timer);
     return query;

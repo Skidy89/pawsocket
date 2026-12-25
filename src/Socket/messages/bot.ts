@@ -20,7 +20,9 @@ export type BotDecryptResult =
 export const parseBotInfo = (node: BinaryNode): BotInfo | undefined => {
   const bot = getChild(node, "bot");
   const meta = getChild(node, "meta");
-  if (!bot && !meta?.attrs["target_id"]) return undefined;
+  if (!bot && !meta?.attrs["target_id"]) {
+    return undefined;
+  }
   const sentAt = bot?.attrs["sender_timestamp_ms"];
   return {
     editType: bot?.attrs["edit"],
@@ -85,7 +87,9 @@ export class BotDecryptor {
   ): Promise<BotDecryptResult> {
     const bot = parseBotInfo(node);
     const encrypted = parseEncrypted(ciphertext);
-    if (!bot?.targetId || !encrypted) return { status: "invalid" };
+    if (!bot?.targetId || !encrypted) {
+      return { status: "invalid" };
+    }
 
     const secrets = await this.archive.botSecrets(bot.targetId);
     if (!secrets.length) {
@@ -107,7 +111,9 @@ export class BotDecryptor {
               author,
               encrypted,
             );
-            if (plaintext) return { status: "decrypted", plaintext };
+            if (plaintext) {
+              return { status: "decrypted", plaintext };
+            }
           }
         }
       }
@@ -115,8 +121,10 @@ export class BotDecryptor {
     return { status: "refused" };
   }
 
-  private targetSenders(sender: string, target: string | undefined) {
-    if (target) return this.addressesOf([target]);
+  private async targetSenders(sender: string, target: string | undefined) {
+    if (target) {
+      return this.addressesOf([target]);
+    }
     const { me } = this.sock.auth.creds;
     return this.addressesOf(
       isBotJid(sender) ? [me?.lid, me?.id] : [me?.id, me?.lid],
@@ -126,7 +134,7 @@ export class BotDecryptor {
   private async addressesOf(jids: readonly (string | undefined)[]) {
     const users = unique(jids).map(jidNormalizedUser);
     const alternates = await Promise.all(
-      users.map((jid) => this.sock.lidMapping.getAlternate(jid)),
+      users.map(async (jid) => this.sock.lidMapping.getAlternate(jid)),
     );
     return unique([...users, ...alternates]);
   }

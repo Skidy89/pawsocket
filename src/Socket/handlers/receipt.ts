@@ -34,13 +34,17 @@ const entriesOf = (node: BinaryNode, from: string): Entry[] => {
     for (const group of grouped) {
       const messageId = group.attrs["message_id"];
       const key = messageId ?? group.attrs["key"] ?? id;
-      if (!key) continue;
+      if (!key) {
+        continue;
+      }
       for (const { attrs } of getChildren(group, "user")) {
         const { jid } = attrs;
         const userStatus = messageId
           ? STATUSES.get(attrs["type"] ?? "")
           : status;
-        if (!jid || !userStatus) continue;
+        if (!jid || !userStatus) {
+          continue;
+        }
         const timestamp = Number(attrs["t"] ?? t ?? 0);
         entries.push({
           ids: [key],
@@ -52,7 +56,9 @@ const entriesOf = (node: BinaryNode, from: string): Entry[] => {
     }
     return entries;
   }
-  if (!status) return [];
+  if (!status) {
+    return [];
+  }
   const others = getChildren(getChild(node, "list"), "item").map(
     ({ attrs }) => attrs["id"],
   );
@@ -71,9 +77,13 @@ const entriesOf = (node: BinaryNode, from: string): Entry[] => {
 
 const emitReceipts = async (sock: Socket, node: BinaryNode) => {
   const { from, recipient } = node.attrs;
-  if (!from) return;
+  if (!from) {
+    return;
+  }
   const entries = entriesOf(node, from);
-  if (!entries.length) return;
+  if (!entries.length) {
+    return;
+  }
   const { me } = sock.auth.creds;
   const chat = isMe(from, me) && recipient ? recipient : from;
   const isUserChat = isUserJid(chat);
@@ -81,7 +91,9 @@ const emitReceipts = async (sock: Socket, node: BinaryNode) => {
   const remoteJidAlt = isUserChat
     ? await sock.lidMapping.getAlternate(remoteJid)
     : undefined;
-  if (isIgnoredJid(sock, remoteJid, remoteJidAlt)) return;
+  if (isIgnoredJid(sock, remoteJid, remoteJidAlt)) {
+    return;
+  }
   const receipts = await Promise.all(
     entries.map(async ({ ids, senderJid, status, timestamp }) => ({
       ids,
@@ -94,14 +106,19 @@ const emitReceipts = async (sock: Socket, node: BinaryNode) => {
       status,
     })),
   );
-  for (const receipt of receipts) sock.emit("receipt", receipt);
+  for (const receipt of receipts) {
+    sock.emit("receipt", receipt);
+  }
 };
 
 export const handleReceipt = async (sock: Socket, node: BinaryNode) => {
   try {
     await sock.lidMapping.learnExtracted(fromReceipt(node));
-    if (node.attrs["type"] === "retry") await sock.retries.handle(node);
-    else await emitReceipts(sock, node);
+    if (node.attrs["type"] === "retry") {
+      await sock.retries.handle(node);
+    } else {
+      await emitReceipts(sock, node);
+    }
   } finally {
     sock.sendAck(node);
   }
