@@ -4,6 +4,7 @@ import {
   groupProcessDistributionMessage,
 } from "@skidy89/signal-protocol";
 import { asBuffer } from "../../utils";
+import { recordKeyId } from "../messages/sender-key-rotation";
 import type { Socket } from "../socket";
 import { resolveAddress, type DeviceAddress } from "./address";
 import { decryptBatch, decryptSingle, type BatchResult } from "./batch";
@@ -78,6 +79,15 @@ export class SenderKeys {
       return false;
     }
     return !!(await this.records.get(await this.address(group, me.id)));
+  }
+
+  async ownKeyId(group: string): Promise<number | undefined> {
+    const { me } = this.sock.auth.creds;
+    if (!me) {
+      return undefined;
+    }
+    const record = await this.records.get(await this.address(group, me.id));
+    return record ? recordKeyId(record) : undefined;
   }
 
   /** forgets our own key, so that the next message uses one that former members don't have */

@@ -11,6 +11,10 @@ import {
 import { PreKeySignalMessage } from "../../../WAProto";
 import { generateSignalPubKey, type KeyPair } from "../../crypto";
 import { asBuffer, jidDecode, jidEncode, toError } from "../../utils";
+import {
+  identityFingerprint,
+  UNKNOWN_IDENTITY,
+} from "../messages/sender-key-rotation";
 import { QueryError } from "../queries";
 import type { Socket } from "../socket";
 import {
@@ -68,6 +72,7 @@ const UNCHANGED: RecordUpdate<undefined> = {
 interface Decrypted {
   plaintext: Buffer;
   usedPreKeyId: number | undefined;
+  identityKey: Uint8Array | undefined;
 }
 
 /**
@@ -94,7 +99,7 @@ export const readPreKeyIds = (message: Buffer) => {
   if (!identityKey) {
     throw missingField("identityKey");
   }
-  return { preKeyId, signedPreKeyId };
+  return { preKeyId, signedPreKeyId, identityKey };
 };
 
 const missingField = (what: string) =>
@@ -362,7 +367,7 @@ export class SignalSessions {
   async decrypt(jid: string, type: SignalMessageType, ciphertext: Uint8Array) {
     const context = `${type} from ${jid}`;
     const message = asBuffer(ciphertext);
-    const { plaintext, usedPreKeyId } = await this.records.update(
+    const { plaintext, usedPreKeyId, identityKey } = await this.records.update(
       await resolveAddress(jid, this.sock.lidMapping),
       async (record) =>
         type === "msg"
@@ -372,7 +377,37 @@ export class SignalSessions {
     if (usedPreKeyId !== undefined) {
       await this.sock.prekeys.consume(usedPreKeyId);
     }
+    if (identityKey) {
+      await this.noteIdentity(jid, identityKey);
+    }
     return plaintext;
+  }
+
+  async identities(jids: readonly string[]): Promise<Map<string, string>> {
+    const addresses = await resolveAddresses(jids, this.sock.lidMapping);
+    const records = await this.records.getMany(addresses);
+    const out = new Map<string, string>();
+    for (const [index, jid] of jids.entries()) {
+      const record = records[index];
+      const identity =
+        record && hasOpenSession(record)
+          ? readSessionInfo(record)?.remoteIdentity
+          : undefined;
+      out.set(jid, identity ? identityFingerprint(identity) : UNKNOWN_IDENTITY);
+    }
+    return out;
+  }
+
+  private async noteIdentity(jid: string, identityKey: Uint8Array) {
+    try {
+      const alternate = await this.sock.lidMapping.getAlternate(jid);
+      await this.sock.sending.keyHolders.seeIdentity(
+        alternate ? [jid, alternate] : [jid],
+        identityKey,
+      );
+    } catch (error) {
+      this.sock.reportError(error);
+    }
   }
 
   private get ourIdentity() {
@@ -445,14 +480,24 @@ export class SignalSessions {
         entries.push({ address, item });
       }
     }
+    const started: { jid: string; bundle: PreKeyBundleIn }[] = [];
     for (const round of toRounds(entries)) {
       await this.records.updateMany(
         round.map(({ address }) => address),
         async (records) =>
           Promise.all(
-            round.map(async ({ item }, index) => start(records[index], item)),
+            round.map(async ({ item }, index) => {
+              const update = await start(records[index], item);
+              if (update.record) {
+                started.push(item);
+              }
+              return update;
+            }),
           ),
       );
+    }
+    for (const { jid, bundle } of started) {
+      await this.noteIdentity(jid, bundle.identityKey);
     }
     return failed;
   }
@@ -470,6 +515,7 @@ export class SignalSessions {
         result: undefined,
       }),
     );
+    await this.noteIdentity(jid, bundle.identityKey);
   }
 
   private readonly decryptNative = async (sessions: DecryptBatchIn[]) =>
@@ -487,7 +533,11 @@ export class SignalSessions {
     );
     return {
       record: newRecord,
-      result: { plaintext: result, usedPreKeyId: undefined },
+      result: {
+        plaintext: result,
+        usedPreKeyId: undefined,
+        identityKey: undefined,
+      },
     };
   }
 
@@ -497,7 +547,10 @@ export class SignalSessions {
     context: string,
   ): Promise<RecordUpdate<Decrypted>> {
     const { signedPreKey } = this.sock.auth.creds;
-    const { preKeyId, signedPreKeyId } = this.parsePreKey(message, context);
+    const { preKeyId, signedPreKeyId, identityKey } = this.parsePreKey(
+      message,
+      context,
+    );
     if (signedPreKeyId !== signedPreKey.keyId) {
       throw new DecryptError(
         `${context}: unknown signed pre-key ${signedPreKeyId}`,
@@ -528,6 +581,7 @@ export class SignalSessions {
       result: {
         plaintext: decrypted.plaintext,
         usedPreKeyId: decrypted.usedPreKeyId,
+        identityKey,
       },
     };
   }

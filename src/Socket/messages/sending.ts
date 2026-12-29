@@ -44,6 +44,7 @@ import type {
   QuotedMessage,
 } from "./message-content";
 import { RecentMessages, type SentMessage } from "./recent";
+import { distributionKeyId, rotationReason } from "./sender-key-rotation";
 import {
   buildReportingNode,
   canHaveReportingToken,
@@ -827,11 +828,14 @@ export class SendingSocket {
   private async buildGroupMessage(outgoing: Outgoing): Promise<Built> {
     const { chat, content, kind } = outgoing;
     const { own, isLid, devices } = await this.groupDevices(chat);
-    const holders = await this.keyHoldersOf(chat, devices);
+    let holders = await this.keyHoldersOf(chat, devices);
     const { ciphertext, distribution } = await this.sock.senderKeys.encrypt(
       chat,
       padRandomMax16(content),
     );
+    if (this.keyHolders.useKey(chat, distributionKeyId(distribution))) {
+      holders = new Map();
+    }
     const keyContent = encode({
       senderKeyDistributionMessage: {
         groupId: chat,
@@ -845,7 +849,10 @@ export class SendingSocket {
       }
     }
     const { encs, failed } = await this.encrypt(missing, kind);
-    this.keyHolders.add(chat, encs.keys());
+    this.keyHolders.add(
+      chat,
+      await this.sock.sessions.identities([...encs.keys()]),
+    );
     const reached = this.withoutDeleted(devices, failed);
 
     const phash = hashDevices(reached);
@@ -861,18 +868,26 @@ export class SendingSocket {
     };
   }
 
-  private async keyHoldersOf(group: string, devices: ReadonlySet<string>) {
-    const known = await this.keyHolders.get(group);
-    if (
-      known &&
-      [...known.keys()].every((jid) => devices.has(jid)) &&
-      (await this.sock.senderKeys.has(group))
-    ) {
-      return known;
+  private async keyHoldersOf(
+    group: string,
+    devices: ReadonlySet<string>,
+  ): Promise<ReadonlyMap<string, string | false>> {
+    const state = await this.keyHolders.get(group);
+    const reason = rotationReason(
+      state,
+      await this.sock.senderKeys.ownKeyId(group),
+      devices,
+      unixTimestampSeconds(),
+    );
+    if (!reason && state) {
+      return state.holders;
+    }
+    if (state || reason !== "sender-key-not-created") {
+      this.sock.logger?.log("[SENDER-KEY] new key for", group, reason);
     }
     await this.keyHolders.reset(group);
     await this.sock.senderKeys.rotate(group);
-    return new Map<string, boolean>();
+    return new Map();
   }
 
   private async encrypt(

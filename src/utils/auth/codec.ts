@@ -7,6 +7,7 @@ import type {
   AuthCreds,
   DeviceList,
   SavedRecord,
+  SavedSenderKeyState,
   SignalKeyType,
   SignalKeyTypes,
 } from "./login";
@@ -35,7 +36,9 @@ interface SavedToken {
 const isObject = (value: unknown): value is object =>
   typeof value === "object" && value !== null;
 
-const isHolders = (value: unknown): value is Record<string, boolean> =>
+const isHolders = (
+  value: unknown,
+): value is Record<string, boolean> | SavedSenderKeyState =>
   isObject(value) && !Array.isArray(value);
 
 const isSavedRecord = <V>(value: unknown): value is SavedRecord<V> =>

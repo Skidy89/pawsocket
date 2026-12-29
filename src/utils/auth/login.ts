@@ -78,13 +78,20 @@ export interface AppStateEntry {
   actionVersion: number;
 }
 
+export interface SavedSenderKeyState {
+  v: 2;
+  keyId: number | null;
+  ts: number;
+  rotate?: string;
+  holders: Record<string, string | false>;
+}
+
 export interface SignalKeyTypes {
   "pre-key": KeyPair;
   session: Uint8Array;
   "sender-key": Uint8Array;
   "lid-mapping": string;
-  /** by group, the devices that were given our sender key */
-  "sender-key-holders": Record<string, boolean>;
+  "sender-key-holders": Record<string, boolean> | SavedSenderKeyState;
   "device-list": SavedRecord<DeviceList>;
   "group-info": SavedRecord<GroupInfo>;
   tctoken: {

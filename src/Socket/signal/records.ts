@@ -35,6 +35,7 @@ export const hasOpenSession = (record: Buffer) => {
 export interface SessionInfo {
   registrationId: number | undefined;
   baseKey: Buffer | undefined;
+  remoteIdentity: Buffer | undefined;
 }
 
 const RECORD_ENTRY = 2;
@@ -43,6 +44,7 @@ const SESSION_REGISTRATION_ID = 1;
 const SESSION_INDEX = 3;
 const INDEX_BASE_KEY = 1;
 const INDEX_CLOSED = 3;
+const INDEX_REMOTE_IDENTITY = 7;
 const WIRE_VARINT = 0;
 const WIRE_64_BIT = 1;
 const WIRE_BYTES = 2;
@@ -120,6 +122,7 @@ const readSession = (session: Uint8Array) => {
   const info: SessionInfo = {
     registrationId: undefined,
     baseKey: undefined,
+    remoteIdentity: undefined,
   };
   let isClosed = false;
 
@@ -145,6 +148,8 @@ const readSession = (session: Uint8Array) => {
         (indexField, bytes) => {
           if (indexField === INDEX_BASE_KEY) {
             info.baseKey = Buffer.from(bytes);
+          } else if (indexField === INDEX_REMOTE_IDENTITY) {
+            info.remoteIdentity = Buffer.from(bytes);
           }
 
           return false;

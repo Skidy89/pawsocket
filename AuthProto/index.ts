@@ -61,10 +61,7 @@ function createBaseKeyPair(): KeyPair {
 }
 
 export const KeyPair: MessageFns<KeyPair> = {
-  encode(
-    message: KeyPair,
-    writer: BinaryWriter = new BinaryWriter(),
-  ): BinaryWriter {
+  encode(message: KeyPair, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.pubKey !== undefined) {
       writer.uint32(10).bytes(message.pubKey);
     }
@@ -75,8 +72,7 @@ export const KeyPair: MessageFns<KeyPair> = {
   },
 
   decode(input: BinaryReader | Uint8Array, length?: number): KeyPair {
-    const reader =
-      input instanceof BinaryReader ? input : new BinaryReader(input);
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = decodeDepth;
     if (previousRecursionDepth >= 100) {
       throw new globalThis.Error("protobuf decode recursion limit exceeded");
@@ -122,10 +118,7 @@ function createBaseSignedPreKey(): SignedPreKey {
 }
 
 export const SignedPreKey: MessageFns<SignedPreKey> = {
-  encode(
-    message: SignedPreKey,
-    writer: BinaryWriter = new BinaryWriter(),
-  ): BinaryWriter {
+  encode(message: SignedPreKey, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.keyPair !== undefined) {
       KeyPair.encode(message.keyPair, writer.uint32(10).fork()).join();
     }
@@ -139,8 +132,7 @@ export const SignedPreKey: MessageFns<SignedPreKey> = {
   },
 
   decode(input: BinaryReader | Uint8Array, length?: number): SignedPreKey {
-    const reader =
-      input instanceof BinaryReader ? input : new BinaryReader(input);
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = decodeDepth;
     if (previousRecursionDepth >= 100) {
       throw new globalThis.Error("protobuf decode recursion limit exceeded");
@@ -194,10 +186,7 @@ function createBaseSignalIdentity(): SignalIdentity {
 }
 
 export const SignalIdentity: MessageFns<SignalIdentity> = {
-  encode(
-    message: SignalIdentity,
-    writer: BinaryWriter = new BinaryWriter(),
-  ): BinaryWriter {
+  encode(message: SignalIdentity, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.name !== undefined) {
       writer.uint32(10).string(message.name);
     }
@@ -211,8 +200,7 @@ export const SignalIdentity: MessageFns<SignalIdentity> = {
   },
 
   decode(input: BinaryReader | Uint8Array, length?: number): SignalIdentity {
-    const reader =
-      input instanceof BinaryReader ? input : new BinaryReader(input);
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = decodeDepth;
     if (previousRecursionDepth >= 100) {
       throw new globalThis.Error("protobuf decode recursion limit exceeded");
@@ -266,10 +254,7 @@ function createBaseAccount(): Account {
 }
 
 export const Account: MessageFns<Account> = {
-  encode(
-    message: Account,
-    writer: BinaryWriter = new BinaryWriter(),
-  ): BinaryWriter {
+  encode(message: Account, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.details !== undefined) {
       writer.uint32(10).bytes(message.details);
     }
@@ -286,8 +271,7 @@ export const Account: MessageFns<Account> = {
   },
 
   decode(input: BinaryReader | Uint8Array, length?: number): Account {
-    const reader =
-      input instanceof BinaryReader ? input : new BinaryReader(input);
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = decodeDepth;
     if (previousRecursionDepth >= 100) {
       throw new globalThis.Error("protobuf decode recursion limit exceeded");
@@ -363,8 +347,7 @@ export const Me: MessageFns<Me> = {
   },
 
   decode(input: BinaryReader | Uint8Array, length?: number): Me {
-    const reader =
-      input instanceof BinaryReader ? input : new BinaryReader(input);
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = decodeDepth;
     if (previousRecursionDepth >= 100) {
       throw new globalThis.Error("protobuf decode recursion limit exceeded");
@@ -418,24 +401,15 @@ function createBaseCreds(): Creds {
 }
 
 export const Creds: MessageFns<Creds> = {
-  encode(
-    message: Creds,
-    writer: BinaryWriter = new BinaryWriter(),
-  ): BinaryWriter {
+  encode(message: Creds, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.noiseKey !== undefined) {
       KeyPair.encode(message.noiseKey, writer.uint32(10).fork()).join();
     }
     if (message.signedIdentityKey !== undefined) {
-      KeyPair.encode(
-        message.signedIdentityKey,
-        writer.uint32(18).fork(),
-      ).join();
+      KeyPair.encode(message.signedIdentityKey, writer.uint32(18).fork()).join();
     }
     if (message.signedPreKey !== undefined) {
-      SignedPreKey.encode(
-        message.signedPreKey,
-        writer.uint32(26).fork(),
-      ).join();
+      SignedPreKey.encode(message.signedPreKey, writer.uint32(26).fork()).join();
     }
     if (message.registrationId !== undefined) {
       writer.uint32(32).uint32(message.registrationId);
@@ -449,10 +423,7 @@ export const Creds: MessageFns<Creds> = {
     if (message.platform !== undefined) {
       writer.uint32(58).string(message.platform);
     }
-    if (
-      message.signalIdentities !== undefined &&
-      message.signalIdentities.length !== 0
-    ) {
+    if (message.signalIdentities !== undefined && message.signalIdentities.length !== 0) {
       for (const v of message.signalIdentities) {
         SignalIdentity.encode(v!, writer.uint32(66).fork()).join();
       }
@@ -485,8 +456,7 @@ export const Creds: MessageFns<Creds> = {
   },
 
   decode(input: BinaryReader | Uint8Array, length?: number): Creds {
-    const reader =
-      input instanceof BinaryReader ? input : new BinaryReader(input);
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = decodeDepth;
     if (previousRecursionDepth >= 100) {
       throw new globalThis.Error("protobuf decode recursion limit exceeded");
