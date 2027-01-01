@@ -1,7 +1,6 @@
 import {
-  sessionDecryptPrekeyAsync,
-  sessionDecryptWhisperBatchAsync,
-  sessionEncryptManyAsync,
+  sessionDecryptPrekey,
+  sessionProcessPrekeyBundle,
   sessionProcessPrekeyBundleAsync,
   type DecryptBatchIn,
   type EncryptItemIn,
@@ -31,6 +30,7 @@ import {
   RetryReason,
   toDecryptError,
 } from "./errors";
+import { decryptWhisper, encryptSessions } from "./native";
 import {
   hasOpenSession,
   readSessionInfo,
@@ -321,7 +321,7 @@ export class SignalSessions {
       }
     }
     const outputs = inputs.length
-      ? await sessionEncryptManyAsync(
+      ? await encryptSessions(
           inputs,
           toSignalKeyPair(signedIdentityKey).pubKey,
           registrationId,
@@ -449,6 +449,13 @@ export class SignalSessions {
       items.map(({ jid }) => jid),
       this.sock.lidMapping,
     );
+    // one session is cheaper to start here than to send to the thread pool
+    const process =
+      items.length === 1
+        ? async (record: Buffer | null | undefined, bundle: PreKeyBundleIn) =>
+            sessionProcessPrekeyBundle(record, this.ourIdentity, bundle)
+        : async (record: Buffer | null | undefined, bundle: PreKeyBundleIn) =>
+            sessionProcessPrekeyBundleAsync(record, this.ourIdentity, bundle);
     const start = async (
       record: Buffer | null | undefined,
       { jid, bundle }: { jid: string; bundle: PreKeyBundleIn },
@@ -458,11 +465,7 @@ export class SignalSessions {
       }
       try {
         return {
-          record: await sessionProcessPrekeyBundleAsync(
-            record,
-            this.ourIdentity,
-            bundle,
-          ),
+          record: await process(record, bundle),
           result: undefined,
         };
       } catch (error) {
@@ -507,11 +510,7 @@ export class SignalSessions {
     await this.records.update(
       await resolveAddress(jid, this.sock.lidMapping),
       async (record) => ({
-        record: await sessionProcessPrekeyBundleAsync(
-          record,
-          this.ourIdentity,
-          bundle,
-        ),
+        record: sessionProcessPrekeyBundle(record, this.ourIdentity, bundle),
         result: undefined,
       }),
     );
@@ -519,7 +518,7 @@ export class SignalSessions {
   }
 
   private readonly decryptNative = async (sessions: DecryptBatchIn[]) =>
-    sessionDecryptWhisperBatchAsync(sessions, this.ourIdentity.pubKey);
+    decryptWhisper(sessions, this.ourIdentity.pubKey);
 
   private async decryptWhisper(
     record: Buffer | null,
@@ -567,15 +566,20 @@ export class SignalSessions {
         RetryReason.InvalidKeyId,
       );
     }
-    const decrypted = await sessionDecryptPrekeyAsync(
-      record,
-      this.ourIdentity,
-      toSignalKeyPair(signedPreKey.keyPair),
-      preKey ? toSignalKeyPair(preKey) : null,
-      message,
-    ).catch((error: unknown) => {
+    // arrives alone and is a few hundred microseconds of work: the thread
+    // pool round trip would only add to it
+    let decrypted: ReturnType<typeof sessionDecryptPrekey>;
+    try {
+      decrypted = sessionDecryptPrekey(
+        record,
+        this.ourIdentity,
+        toSignalKeyPair(signedPreKey.keyPair),
+        preKey ? toSignalKeyPair(preKey) : null,
+        message,
+      );
+    } catch (error) {
       throw toDecryptError(toError(error).message, context);
-    });
+    }
     return {
       record: decrypted.newRecord,
       result: {

@@ -4,6 +4,7 @@ import {
   getChild,
   getChildren,
   getContentString,
+  isRecord,
   jidNormalizedUser,
 } from "../../utils";
 import { getChildString, optionalNumber } from "./fields";
@@ -18,9 +19,6 @@ import type {
   NotificationDevice,
   TrustedContactToken,
 } from "./types";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const parseNewsletterUpdate = (child: BinaryNode): NewsletterUpdate => {
   const { attrs, tag } = child;

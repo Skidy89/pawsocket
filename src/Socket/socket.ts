@@ -14,6 +14,7 @@ import {
   getChild,
   isLidJid,
   isPnJid,
+  isRecord,
   jidNormalizedUser,
   MessageTagGenerator,
   NOISE_WA_HEADER,
@@ -85,8 +86,15 @@ export type SocketEvents = {
   presence: [update: PresenceUpdate];
   offline: [info: { count: number }];
   close: [info: { code: number; reason: string; willReconnect: boolean }];
+  /** only if better reconnect and better socket are used */
+  "session-removed": [info: LostSession];
   error: [error: Error];
 };
+
+export interface LostSession {
+  code: number;
+  reason: string;
+}
 
 /** a connection that lasted this long starts the reconnect delays over */
 const STABLE_AFTER_MS = 10_000;
@@ -94,7 +102,7 @@ const STABLE_AFTER_MS = 10_000;
 const CLOSE_TIMEOUT_MS = 3_000;
 /** the longest reconnect delay with `BetterReconnect` */
 const BETTER_MAX_DELAY_MS = 60_000;
-/** how long until `CleanSocket` looks again if something was going on */
+/** how long until `BetterSocket` looks again if something was going on */
 const CLEAN_RETRY_MS = 250;
 const CLEAN_REASON = "Clean restart";
 
@@ -111,7 +119,7 @@ interface Opening {
   reject: (error: Error) => void;
 }
 
-/** a restart of `CleanSocket` */
+/** a restart of `BetterSocket` */
 interface Cleaning {
   /** resolves when messages can be sent again, or when it didn't work out */
   done: Promise<void>;
@@ -159,6 +167,9 @@ export class Socket extends EventEmitter<SocketEvents> {
   /** with `BetterReconnect`, what `connect()` gave, through all its attempts */
   private opening: Opening | undefined;
   private cleaning: Cleaning | undefined;
+  /** set once the session can't be used again and is to be removed */
+  private lostSession: LostSession | undefined;
+  private removal: Promise<void> | undefined;
   private cleanTimer: ReturnType<typeof setTimeout> | undefined;
   /** calls that send something and aren't done */
   private sendsRunning = 0;
@@ -252,6 +263,9 @@ export class Socket extends EventEmitter<SocketEvents> {
   async connect(): Promise<void> {
     if (this.connectionState !== "idle" && this.connectionState !== "closed") {
       throw new Error(`Cannot connect while "${this.connectionState}"`);
+    }
+    if (this.lostSession) {
+      throw new Error("The session was removed. Make a new socket to log in");
     }
     if (!this.config.features.has("BetterReconnect")) {
       return this.openOnce();
@@ -409,8 +423,8 @@ export class Socket extends EventEmitter<SocketEvents> {
     if (!mex || !mex.content) {
       throw new Error("mex query failed: no result");
     }
-    const content = JSON.parse(mex.content.toString());
-    if (!content || typeof content !== "object") {
+    const content: unknown = JSON.parse(mex.content.toString());
+    if (!isRecord(content)) {
       throw new Error("mex query failed: invalid result");
     }
     return content;
@@ -528,7 +542,7 @@ export class Socket extends EventEmitter<SocketEvents> {
     return this.sendExpecting(messageAckKey(id), node, timeoutMs);
   }
 
-  /** keeps `CleanSocket` from cutting `task` off, or waits until it is done */
+  /** keeps `BetterSocket` from cutting `task` off, or waits until it is done */
   async whileOpen<T>(task: () => Promise<T>): Promise<T> {
     if (this.cleaning) {
       await this.cleaning.done;
@@ -669,6 +683,36 @@ export class Socket extends EventEmitter<SocketEvents> {
     this.finishCleaning();
   }
 
+  loseSession(info: LostSession) {
+    const { features } = this.config;
+    if (!features.has("BetterReconnect") || !features.has("BetterSocket")) {
+      return;
+    }
+    this.lostSession ??= info;
+    this.close(1000, info.reason);
+  }
+
+  private async removeSession(info: LostSession) {
+    try {
+      await this.messages.archive.close();
+    } catch (error) {
+      this.reportError(error);
+    }
+    try {
+      if (!this.auth.remove) {
+        await this.auth.close?.();
+        throw new Error(
+          "The session is over, but its auth store has no `remove()` to delete it",
+        );
+      }
+      await this.auth.remove();
+      this.logger?.log("[SESSION] removed", info);
+      this.emit("session-removed", info);
+    } catch (error) {
+      this.reportError(error);
+    }
+  }
+
   private clearReconnect() {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
@@ -686,7 +730,7 @@ export class Socket extends EventEmitter<SocketEvents> {
   /** called once logged in */
   onReady() {
     this.finishCleaning();
-    if (!this.config.features.has("CleanSocket")) {
+    if (!this.config.features.has("BetterSocket")) {
       return;
     }
     clearTimeout(this.cleanTimer);
@@ -736,6 +780,10 @@ export class Socket extends EventEmitter<SocketEvents> {
       });
       this.close();
       await closed;
+    }
+    if (this.removal) {
+      await this.removal;
+      return;
     }
     await this.messages.archive.close();
     await this.auth.close?.();
@@ -795,6 +843,9 @@ export class Socket extends EventEmitter<SocketEvents> {
     } else {
       // also if a restart couldn't connect: what waits for it fails as usual
       this.finishCleaning();
+    }
+    if (this.lostSession) {
+      this.removal = this.removeSession(this.lostSession);
     }
     this.setState("closed");
     try {

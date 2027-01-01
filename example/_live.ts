@@ -1,5 +1,5 @@
 import { makeSocket, type IncomingMessage } from "../src/index";
-import { generate } from "qrcode-terminal";
+import qrc from "qrcode-terminal";
 import { format } from "util";
 
 const sock = makeSocket({
@@ -12,7 +12,7 @@ const sock = makeSocket({
     "BatchedWrites",
     "BetterReconnect",
     "DebugLogger",
-    "CleanSocket",
+    "BetterSocket",
   ],
   defaultSyncType: "full",
   browser: ["Paw socket", "safari", "1.0.0"],
@@ -21,7 +21,7 @@ const sock = makeSocket({
 sock.on("qr", (qr) => {
   //const d = await sock.requestPairingCode("");
   //console.log("[pairing code]", d);
-  generate(qr, { small: true });
+  qrc.generate(qr, { small: true });
 });
 const logError = (error: unknown) => console.error("[error]", error);
 

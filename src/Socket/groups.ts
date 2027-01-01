@@ -524,6 +524,146 @@ export class Groups {
       ({ jid, lid, pn }) => isMe(jid, me) || isMe(lid, me) || isMe(pn, me),
     );
   }
+  async inviteCode(jid: string) {
+    const reply = await this.sock.query({
+      tag: "iq",
+      attrs: { to: jid, type: "get", xmlns: "w:g2" },
+      content: [{ tag: "invite", attrs: {} }],
+    });
+    const code = getChild(reply, "invite")?.attrs["code"];
+    if (!code) {
+      throw new Error(`Cannot get invite code for ${jid}`);
+    }
+    return code;
+  }
+  async revokeInvite(jid: string) {
+    const reply = await this.sock.query({
+      tag: "iq",
+      attrs: { to: jid, type: "set", xmlns: "w:g2" },
+      content: [{ tag: "invite", attrs: {} }],
+    });
+    const code = getChild(reply, "invite")?.attrs["code"];
+    if (!code) {
+      throw new Error(`Cannot get invite code for ${jid}`);
+    }
+    return code;
+  }
+  async inviteInfo(code: string): Promise<GroupInfo> {
+    const reply = await this.sock.query({
+      tag: "iq",
+      attrs: { to: "@g.us", type: "get", xmlns: "w:g2" },
+      content: [{ tag: "invite", attrs: { code } }],
+    });
+    const node = getChild(reply, "group");
+    if (!node) {
+      throw new Error("No group behind that invite");
+    }
+    return parseGroupInfo(node);
+  }
+  async acceptInvite(
+    code: string,
+  ): Promise<{ group: string; pending: boolean }> {
+    const reply = await this.sock.query({
+      tag: "iq",
+      attrs: { to: "@g.us", type: "set", xmlns: "w:g2" },
+      content: [{ tag: "invite", attrs: { code } }],
+    });
+    const joined = getChild(reply, "group");
+    const requested = getChild(reply, "membership_approval_request");
+    const group = joined?.attrs["jid"] ?? requested?.attrs["jid"];
+    if (!group) {
+      throw new Error("No group found in the invite response");
+    }
+    const jid = group.includes("@") ? group : `${group}@g.us`;
+    if (joined) {
+      await this.invalidate(jid);
+    }
+    return { group: jid, pending: !joined && !!requested };
+  }
+  async participating(): Promise<GroupInfo[]> {
+    const reply = await this.sock.query({
+      tag: "iq",
+      attrs: { to: "@g.us", type: "get", xmlns: "w:g2" },
+      content: [
+        {
+          tag: "participating",
+          attrs: {},
+          content: [
+            { tag: "participants", attrs: {} },
+            { tag: "description", attrs: {} },
+          ],
+        },
+      ],
+    });
+    await this.sock.lidMapping.learnExtracted(fromGroupNode(reply));
+    const groups: GroupInfo[] = [];
+    for (const node of getChildren(getChild(reply, "groups"), "group")) {
+      const info = parseGroupInfo(node);
+      groups.push(info);
+      this.unavailable.delete(info.id);
+      this.cache.set(info.id, info);
+    }
+    return groups;
+  }
+  async membershipRequests(
+    group: string,
+  ): Promise<{ jid: string; requestedAt: Date | undefined }[]> {
+    const reply = await this.sock.query({
+      tag: "iq",
+      attrs: { to: group, type: "get", xmlns: "w:g2" },
+      content: [{ tag: "membership_approval_requests", attrs: {} }],
+    });
+    return getChildren(
+      getChild(reply, "membership_approval_requests"),
+      "membership_approval_request",
+    ).flatMap(({ attrs }) =>
+      attrs["jid"]
+        ? [
+            {
+              jid: attrs["jid"],
+              requestedAt: attrs["request_time"]
+                ? new Date(Number(attrs["request_time"]) * 1000)
+                : undefined,
+            },
+          ]
+        : [],
+    );
+  }
+  async memberShipRequestAction(
+    group: string,
+    participants: readonly string[],
+    action: "approve" | "reject",
+  ): Promise<{ jid: string; error: number | undefined }[]> {
+    const reply = await this.change(group, [
+      {
+        tag: "membership_requests_action",
+        attrs: {},
+        content: [
+          {
+            tag: action,
+            attrs: {},
+            content: participants.map((jid) => ({
+              tag: "participant",
+              attrs: { jid },
+            })),
+          },
+        ],
+      },
+    ]);
+    return getChildren(
+      getChild(getChild(reply, "membership_requests_action"), action),
+      "participant",
+    ).flatMap(({ attrs }) =>
+      attrs["jid"]
+        ? [
+            {
+              jid: attrs["jid"],
+              error: attrs["error"] ? Number(attrs["error"]) : undefined,
+            },
+          ]
+        : [],
+    );
+  }
 
   private async fetchMetadata(group: string): Promise<GroupInfo> {
     const reply = await this.sock.query({

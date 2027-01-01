@@ -1,6 +1,7 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import {
   getChild,
+  getChildren,
   isUserJid,
   jidNormalizedUser,
   profilePicture,
@@ -167,5 +168,15 @@ export class MeSocket {
       name: "read_receipts",
       value: visibility,
     });
+  }
+  async blocklist(): Promise<{ jid: string; pn: string | undefined }[]> {
+    const reply = await this.socket.query({
+      tag: "iq",
+      attrs: { to: S_WHATSAPP_NET, type: "get", xmlns: "blocklist" },
+    });
+    const list = getChild(reply, "list") ?? reply;
+    return getChildren(list, "item").flatMap(({ attrs }) =>
+      attrs["jid"] ? [{ jid: attrs["jid"], pn: attrs["pn_jid"] }] : [],
+    );
   }
 }

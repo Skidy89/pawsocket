@@ -34,5 +34,6 @@ export const resolveAuthState = (config: ResolvedConfig): AuthState => {
     clearCache: () => keys.clear(),
     saveCreds: async () => base.saveCreds(),
     close: async () => base.close?.(),
+    remove: base.remove ? async () => base.remove?.() : undefined,
   };
 };

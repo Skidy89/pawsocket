@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 
 import { decodeCreds, encodeCreds, isSignalKeyType, keyCodecs } from "./codec";
@@ -11,6 +12,8 @@ import {
 } from "./login";
 
 const MIN_TRANSACTION_READS = 8;
+/** what SQLite adds to the name of the file for the others it makes */
+const FILE_SUFFIXES = ["", "-wal", "-shm"];
 
 /** the sessions in use: two sockets with the same one would corrupt it */
 const inUse = new Set<string>();
@@ -28,8 +31,17 @@ export const makeSqliteAuthState = (file: string): AuthState => {
     );
   }
   const db = new Database(file, { create: true });
+  const deleteFiles = async () => {
+    if (!key) {
+      return;
+    }
+    for (const suffix of FILE_SUFFIXES) {
+      // on Windows, an antivirus may hold on to it for a moment
+      await rm(`${file}${suffix}`, { force: true, maxRetries: 5 });
+    }
+  };
   try {
-    const state = openAuthState(db, () => {
+    const state = openAuthState(db, deleteFiles, () => {
       if (key) {
         inUse.delete(key);
       }
@@ -44,7 +56,11 @@ export const makeSqliteAuthState = (file: string): AuthState => {
   }
 };
 
-const openAuthState = (db: Database, onClosed: () => void): AuthState => {
+const openAuthState = (
+  db: Database,
+  deleteFiles: () => Promise<void>,
+  onClosed: () => void,
+): AuthState => {
   db.run("PRAGMA journal_mode = WAL");
   db.run("PRAGMA synchronous = NORMAL");
   db.run("PRAGMA wal_autocheckpoint = 4000");
@@ -148,6 +164,17 @@ const openAuthState = (db: Database, onClosed: () => void): AuthState => {
       closed = true;
       db.close();
       onClosed();
+    },
+    async remove() {
+      // once closed, another socket may be using the file
+      ensureOpen();
+      closed = true;
+      try {
+        db.close();
+        await deleteFiles();
+      } finally {
+        onClosed();
+      }
     },
   };
 };

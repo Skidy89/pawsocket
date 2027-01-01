@@ -33,6 +33,9 @@ export class MessageTagGenerator {
   }
 }
 
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** JavaScript can throw anything; this makes sure callers always get an Error */
 export const toError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error));

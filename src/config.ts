@@ -13,7 +13,7 @@ import { WALatestVersion } from "./WAVersion";
  * - `DebugLogger`: logs debug information to the console.
  * - `OptimalCache`: remembers each user's devices until the server says they
  *   changed, instead of asking for them with every message.
- * - `saveMessages`: keeps messages in a store.
+ * - `SaveMessages`: keeps messages in a store.
  * - `BatchedWrites`: stores keys and messages that come at the same time in
  *   one write. Each still waits until it is stored. Best with a store on disk
  *   or over the network.
@@ -24,19 +24,22 @@ import { WALatestVersion } from "./WAVersion";
  *   fails, gets new QRs when they run out, and never waits over a minute. It
  *   stops when the server refuses us, e.g. once logged out: `close` then has
  *   `willReconnect: false`.
- * - `CleanSocket`: every `cleanSocketMs`, at a moment with nothing going on,
+ * - `BetterSocket`: every `cleanSocketMs`, at a moment with nothing going on,
  *   empties the caches in memory and connects again. Messages sent meanwhile
  *   wait for it.
+ *
+ * `BetterReconnect` and `BetterSocket` together also delete the session when
+ * the server ends it for good: logged out, locked or banned
  */
 export type Feature =
   | "BatchedWrites"
   | "BetterReconnect"
   | "CachedKeys"
-  | "CleanSocket"
+  | "BetterSocket"
   | "DebugLogger"
   | "EagerOffline"
   | "OptimalCache"
-  | "saveMessages";
+  | "SaveMessages";
 
 /** Where the credentials and signal keys are kept. */
 export type AuthType = "memory" | "sqlite";
@@ -109,7 +112,7 @@ export interface SocketConfig {
    * `close()`, `end()`, or when the server logs us out. Default true.
    */
   reconnect?: boolean;
-  /** How often the `CleanSocket` feature starts over. Default 30 minutes. */
+  /** How often the `BetterSocket` feature starts over. Default 30 minutes. */
   cleanSocketMs?: number;
   /** How long `query()` waits for the server's reply. Default 60000. */
   queryTimeoutMs?: number;
@@ -181,12 +184,12 @@ const AUTH_TYPES: readonly AuthType[] = ["memory", "sqlite"];
 const FEATURES: readonly Feature[] = [
   "CachedKeys",
   "DebugLogger",
-  "saveMessages",
+  "SaveMessages",
   "OptimalCache",
   "BatchedWrites",
   "EagerOffline",
   "BetterReconnect",
-  "CleanSocket",
+  "BetterSocket",
 ];
 
 const MAX_TIMER_MS = 2 ** 30;
@@ -270,7 +273,7 @@ export const resolveConfig = (config: SocketConfig = {}): ResolvedConfig => {
   }
 
   const reconnect = config.reconnect ?? DEFAULT_CONFIG.reconnect;
-  for (const feature of ["BetterReconnect", "CleanSocket"] as const) {
+  for (const feature of ["BetterReconnect", "BetterSocket"] as const) {
     if (!reconnect && features.includes(feature)) {
       throw new Error(`The feature "${feature}" needs \`reconnect\``);
     }

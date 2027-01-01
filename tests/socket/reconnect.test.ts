@@ -1,10 +1,11 @@
 import type { BinaryNode } from "@skidy89/signal-protocol";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { resolveConfig, type SocketConfig } from "../../src/config";
 import { Socket } from "../../src/Socket/socket";
 import { Backoff } from "../../src/Socket/transport";
+import { makeMemoryAuthState } from "../../src/utils/auth";
 import { NoiseHandshake } from "../../src/utils/noise";
 import { toError } from "../../src/utils/utils";
 
@@ -193,8 +194,8 @@ describe("BetterReconnect", () => {
   });
 });
 
-describe("CleanSocket", () => {
-  const CLEAN: SocketConfig = { features: ["CleanSocket"], cleanSocketMs: 30 };
+describe("BetterSocket", () => {
+  const CLEAN: SocketConfig = { features: ["BetterSocket"], cleanSocketMs: 30 };
 
   test("connects again, every time", async () => {
     const { sock, server, closes } = setup(CLEAN);
@@ -209,7 +210,7 @@ describe("CleanSocket", () => {
 
   test("empties the caches, and what is stored stays", async () => {
     const { sock, closes } = setup({
-      features: ["CleanSocket", "CachedKeys"],
+      features: ["BetterSocket", "CachedKeys"],
       cleanSocketMs: 30,
     });
     const clear = spyOn(sock.auth, "clearCache");
@@ -291,7 +292,7 @@ describe("id", () => {
 
   test("the features need reconnect", () => {
     expect(() =>
-      resolveConfig({ reconnect: false, features: ["CleanSocket"] }),
+      resolveConfig({ reconnect: false, features: ["BetterSocket"] }),
     ).toThrow("needs `reconnect`");
   });
 

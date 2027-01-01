@@ -1,5 +1,4 @@
 import {
-  groupDecryptBatchAsync,
   groupEncryptWithSkdm,
   groupProcessDistributionMessage,
 } from "@skidy89/signal-protocol";
@@ -8,6 +7,7 @@ import { recordKeyId } from "../messages/sender-key-rotation";
 import type { Socket } from "../socket";
 import { resolveAddress, type DeviceAddress } from "./address";
 import { decryptBatch, decryptSingle, type BatchResult } from "./batch";
+import { decryptGroup } from "./native";
 import { SignalRecords } from "./records";
 
 /** a `skmsg` ciphertext, its group, and the device that sent it */
@@ -102,7 +102,7 @@ export class SenderKeys {
     return this.records.update(
       await this.address(group, sender),
       async (record) =>
-        decryptSingle(groupDecryptBatchAsync, record, {
+        decryptSingle(decryptGroup, record, {
           context: contextOf(group, sender),
           ciphertext,
         }),
@@ -115,7 +115,7 @@ export class SenderKeys {
   ): Promise<BatchResult[]> {
     return decryptBatch(
       this.records,
-      groupDecryptBatchAsync,
+      decryptGroup,
       messages.map(({ group, sender, ciphertext }) => ({
         group,
         sender,

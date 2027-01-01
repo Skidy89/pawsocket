@@ -138,6 +138,8 @@ export interface AuthState {
   /** frees what is only in memory to be faster */
   clearCache?(): void;
   close?(): Promise<void>;
+  /** closes the store and deletes the session in it, once it is of no use */
+  remove?(): Promise<void>;
 }
 
 const CREDS_KEYS = {

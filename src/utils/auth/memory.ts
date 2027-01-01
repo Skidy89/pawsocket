@@ -41,5 +41,8 @@ export const makeMemoryAuthState = (): AuthState => {
       },
     },
     async saveCreds() {},
+    async remove() {
+      keys.clear();
+    },
   };
 };

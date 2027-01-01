@@ -17,40 +17,86 @@ export interface Ciphertext {
 
 type NativeDecrypt = (records: DecryptBatchIn[]) => Promise<DecryptBatchOut[]>;
 
+const noSession = (messages: readonly Ciphertext[]) => ({
+  record: undefined,
+  result: messages.map(({ context }) => ({
+    error: new DecryptError(`${context}: no session`, RetryReason.NoSession),
+  })),
+});
+
+/** what the native call gave for one record, as an update of it */
+const toUpdate = (
+  messages: readonly Ciphertext[],
+  batch: DecryptBatchOut | undefined,
+): RecordUpdate<BatchResult[]> => {
+  const newRecord = batch?.newRecord;
+  return {
+    record: newRecord,
+    result: messages.map(({ context }, index) => {
+      const { plaintext, error } = batch?.results[index] ?? {};
+      // without the new record the ratchet would stay behind
+      return plaintext && newRecord
+        ? { plaintext }
+        : { error: toDecryptError(error ?? "no result", context) };
+    }),
+  };
+};
+
+/**
+ * Decrypts the messages of many records with one native call; each record's
+ * messages in order, and a bad one doesn't stop the rest. Updates are in the
+ * order of `records`.
+ */
+export const decryptWithRecords = async (
+  native: NativeDecrypt,
+  records: readonly (Buffer | null)[],
+  messages: readonly (readonly Ciphertext[])[],
+): Promise<RecordUpdate<BatchResult[]>[]> => {
+  const inputs: DecryptBatchIn[] = [];
+  for (const [index, record] of records.entries()) {
+    if (record) {
+      const msgs = (messages[index] ?? []).map(({ ciphertext }) =>
+        asBuffer(ciphertext),
+      );
+      inputs.push({ record, msgs });
+    }
+  }
+  let outputs: DecryptBatchOut[] = [];
+  let failure: string | undefined;
+  if (inputs.length) {
+    try {
+      outputs = await native(inputs);
+    } catch (error) {
+      failure = toError(error).message;
+    }
+  }
+  let next = 0;
+  return records.map((record, index) => {
+    const own = messages[index] ?? [];
+    if (!record) {
+      return noSession(own);
+    }
+    const output = outputs[next++];
+    if (failure !== undefined) {
+      return {
+        record: undefined,
+        result: own.map(({ context }) => ({
+          error: toDecryptError(failure ?? "", context),
+        })),
+      };
+    }
+    return toUpdate(own, output);
+  });
+};
+
 /** Decrypts messages of one record in order; a bad one doesn't stop the rest. */
 export const decryptWithRecord = async (
   native: NativeDecrypt,
   record: Buffer | null,
   messages: readonly Ciphertext[],
 ): Promise<RecordUpdate<BatchResult[]>> => {
-  const failAll = (toFailure: (context: string) => Error) => ({
-    record: undefined,
-    result: messages.map(({ context }) => ({ error: toFailure(context) })),
-  });
-  if (!record) {
-    return failAll(
-      (context) =>
-        new DecryptError(`${context}: no session`, RetryReason.NoSession),
-    );
-  }
-  try {
-    const msgs = messages.map(({ ciphertext }) => asBuffer(ciphertext));
-    const [batch] = await native([{ record, msgs }]);
-    const newRecord = batch?.newRecord;
-    return {
-      record: newRecord,
-      result: messages.map(({ context }, index) => {
-        const { plaintext, error } = batch?.results[index] ?? {};
-        // without the new record the ratchet would stay behind
-        return plaintext && newRecord
-          ? { plaintext }
-          : { error: toDecryptError(error ?? "no result", context) };
-      }),
-    };
-  } catch (error) {
-    const text = toError(error).message;
-    return failAll((context) => toDecryptError(text, context));
-  }
+  const [update] = await decryptWithRecords(native, [record], [messages]);
+  return update ?? noSession(messages);
 };
 
 /** one message with its own record update: throws instead of returning the error */
@@ -108,8 +154,8 @@ const groupByRecord = async <M extends Ciphertext>(
 };
 
 /**
- * Decrypts a burst: one native call and one store write per record, with the
- * records in parallel. Messages that share a record must be in arrival order.
+ * Decrypts a burst: one store read, one native call and one store write for
+ * all its records. Messages that share a record must be in arrival order.
  * Results are in the order of `messages`; it never rejects, because the other
  * messages can't be decrypted a second time.
  */
@@ -121,29 +167,35 @@ export const decryptBatch = async <M extends Ciphertext>(
 ): Promise<BatchResult[]> => {
   const results = new Map<number, BatchResult>();
   const batches = await groupByRecord(messages, resolve, results);
-  await Promise.all(
-    batches.map(async ({ address, messages: own }) => {
-      try {
-        const decrypted = await records.update(address, async (record) =>
-          decryptWithRecord(
+  if (batches.length) {
+    try {
+      const decrypted = await records.updateMany(
+        batches.map(({ address }) => address),
+        async (stored) =>
+          decryptWithRecords(
             native,
-            record,
-            own.map(({ message }) => message),
+            stored,
+            batches.map(({ messages: own }) =>
+              own.map(({ message }) => message),
+            ),
           ),
-        );
-        for (const [position, result] of decrypted.entries()) {
-          const item = own.at(position);
+      );
+      for (const [position, { messages: own }] of batches.entries()) {
+        for (const [index, result] of (decrypted[position] ?? []).entries()) {
+          const item = own.at(index);
           if (item) {
             results.set(item.index, result);
           }
         }
-      } catch (error) {
+      }
+    } catch (error) {
+      for (const { messages: own } of batches) {
         for (const { index } of own) {
           results.set(index, { error: toError(error) });
         }
       }
-    }),
-  );
+    }
+  }
   return messages.map(
     ({ context }, index) =>
       results.get(index) ?? { error: toDecryptError("no result", context) },

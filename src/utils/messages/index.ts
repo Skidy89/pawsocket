@@ -13,7 +13,7 @@ export * from "./types";
 export const resolveMessageStore = (
   config: ResolvedConfig,
 ): MessageStore | undefined => {
-  if (!config.features.has("saveMessages")) {
+  if (!config.features.has("SaveMessages")) {
     return undefined;
   }
   const store =

@@ -59,17 +59,26 @@ This is a **recommended** feature, Using this feature makes you write less code.
 
 Using this feature is **optional**, since it improves a bit to nothing compared to dont having it
 
-**CleanSocket**: Closes the socket every certain minutes to have a refreshed session
+**BetterSocket**: Closes the socket every certain minutes to have a refreshed session
 **Paired by**: cleanSocketMs
 **What improves**: Closing the socket for refresh its a good practice for healthy sockets, 1h each will clean up caches and re-open the connection.
 does **NOT** close the connection if its being used, so you wouldnt never miss a message
 
-This is a **recommended** feature, pairing it with **BetterReconnect** is not tested.
+This is a **recommended** feature, pair it with **BetterReconnect** to also delete dead sessions (see below).
 
 **BetterReconnect**: You dont need to call `connect()` again when a socket closes.
 **What improves**: Your code stays cleaner. as you dont need to handle any type of reconnection, stops when the server refuses to reconnect or **willReconnect** is set as false
 
 This is a **recommended** feature. cleans your code and you dont need to worry about handling it yourself.
+
+**BetterReconnect + BetterSocket**: With both enabled, a session that can't be recovered (logged out, unlinked from the phone, locked or banned) is deleted for you.
+**What is kept**: The messages saved by **SaveMessages**. Temporary bans, an outdated version or a session opened elsewhere don't delete anything.
+
+```ts
+sock.on("session-removed", ({ code, reason }) => {
+  // this socket is done, make a new one to log in again
+});
+```
 
 **DebugLogger**: Logs every message, recv, lid-mapping learnings and everything the message does.
 

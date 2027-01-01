@@ -36,5 +36,11 @@ export const withBatchedWrites = (base: AuthState): AuthState => {
       await writes.idle();
       await base.close?.();
     },
+    remove: base.remove
+      ? async () => {
+          await writes.idle();
+          await base.remove?.();
+        }
+      : undefined,
   };
 };

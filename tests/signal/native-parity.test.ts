@@ -49,6 +49,7 @@ describe("pkmsg pre-key ids", () => {
     expect(readPreKeyIds(body)).toEqual({
       preKeyId: native.preKeyId,
       signedPreKeyId: native.signedPreKeyId,
+      identityKey: native.identityKey,
     });
   });
 
