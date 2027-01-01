@@ -1,4 +1,3 @@
-
 export type RotationReason =
   | "sender-key-not-created"
   | "sender-key-rotation-requested"

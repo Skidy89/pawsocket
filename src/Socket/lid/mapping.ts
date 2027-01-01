@@ -192,7 +192,8 @@ const toUserPairs = (pairs: readonly LidPnPair[], source: LidPnSource) => {
 export class LidMapping {
   private readonly lock = new KeyedMutex();
   private readonly cache = new LRUCache<string, string>({
-    max: MAX_CACHED_USERS,
+    maxSize: MAX_CACHED_USERS,
+    sizeCalculation: () => 1,
   });
   private version = 0;
 

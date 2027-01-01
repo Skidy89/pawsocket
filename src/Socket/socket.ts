@@ -383,6 +383,11 @@ export class Socket extends EventEmitter<SocketEvents> {
       });
     });
   }
+  isLogged() {
+    if (!this.auth.creds.me) {
+      throw new Error("not logged in");
+    }
+  }
 
   /** sends a stanza */
   sendNode(node: BinaryNode) {
@@ -392,6 +397,41 @@ export class Socket extends EventEmitter<SocketEvents> {
 
     this.ws.send(this.wire.send(node));
     this.logger?.debugLog("[SEND]", node);
+  }
+
+  async mexQuery({ c }: { c: Record<string, unknown> }) {
+    const result = await this.query({
+      attrs: { type: "get", xmlns: "w:mex", to: S_WHATSAPP_NET },
+      content: Buffer.from(JSON.stringify(c), "utf-8"),
+      tag: "iq",
+    });
+    const mex = getChild(result, "result");
+    if (!mex || !mex.content) {
+      throw new Error("mex query failed: no result");
+    }
+    const content = JSON.parse(mex.content.toString());
+    if (!content || typeof content !== "object") {
+      throw new Error("mex query failed: invalid result");
+    }
+    return content;
+  }
+  async privacyQuery({ name, value }: { name: string; value: string }) {
+    const query: BinaryNode = {
+      attrs: {},
+      content: [
+        {
+          attrs: { name, value },
+          tag: "category",
+        },
+      ],
+      tag: "privacy",
+    };
+    const result = await this.query({
+      attrs: {},
+      content: [query],
+      tag: "iq",
+    });
+    return result;
   }
 
   /** sends an iq and resolves with the server's `result`, or rejects with a {@link QueryError} */

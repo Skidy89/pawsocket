@@ -25,7 +25,10 @@ export class SavedCache<V extends object> {
   private isConfirmed = false;
 
   constructor(private readonly options: SavedCacheOptions<V>) {
-    this.memory = new LRUCache<string, V>({ max: options.max });
+    this.memory = new LRUCache<string, V>({
+      maxSize: options.max,
+      sizeCalculation: () => 1,
+    });
   }
 
   confirm() {

@@ -43,10 +43,12 @@ const readRegistrationId = (node: BinaryNode) => {
 export class RetryRequests {
   private readonly locks = new KeyedMutex();
   private readonly attempts = new LRUCache<string, number>({
-    max: MAX_TRACKED,
+    maxSize: MAX_TRACKED,
+    sizeCalculation: () => 1,
   });
   private readonly baseKeys = new LRUCache<string, Buffer>({
-    max: MAX_TRACKED,
+    maxSize: MAX_TRACKED,
+    sizeCalculation: () => 1,
   });
 
   constructor(private readonly sock: Socket) {}

@@ -22,7 +22,8 @@ interface Saved {
 /** What we sent lately, in case a device can't read it and asks for it again. */
 export class RecentMessages {
   private readonly byId = new LRUCache<string, Saved>({
-    max: MAX_RECENT_MESSAGES,
+    maxSize: MAX_RECENT_MESSAGES,
+    sizeCalculation: () => 1,
   });
 
   constructor(private readonly sock: Socket) {}

@@ -10,6 +10,12 @@ import {
 import { isMe } from "../lid";
 import type { Socket } from "../socket";
 
+const removeDevice = (jid: string, reason = "user_initiated"): BinaryNode => ({
+  tag: "iq",
+  attrs: { to: "s.whatsapp.net", xmlns: "md", type: "set" },
+  content: [{ tag: "remove-companion-device", attrs: { jid, reason } }],
+});
+
 export class MeSocket {
   constructor(private socket: Socket) {}
   async removeProfilePicture(jid: string) {
@@ -88,5 +94,78 @@ export class MeSocket {
       query.attrs["target"] = jid;
     }
     await this.socket.query(query);
+  }
+  async logout() {
+    if (!this.socket.auth.creds.me) {
+      throw new Error("not logged in");
+    }
+    const { me } = this.socket.auth.creds;
+    const jid = jidNormalizedUser(me.id);
+    await this.socket.query(removeDevice(jid));
+  }
+  /**
+   * use seconds for ephemeral_duration
+   */
+  async setMood({
+    text,
+    emoji,
+    ephemeral_duration,
+  }: {
+    text: string;
+    emoji?: string;
+    ephemeral_duration: number;
+  }) {
+    this.socket.isLogged();
+    await this.socket.mexQuery({
+      c: {
+        variables: {
+          input: { text, emoji: { content: emoji } },
+          ephemeral_duration_sec: ephemeral_duration,
+        },
+      },
+    });
+  }
+  async changeName(name: string) {
+    this.socket.isLogged();
+    await this.socket.query({
+      attrs: {
+        name,
+      },
+      tag: "presence",
+    });
+  }
+  async changeLastSeen(lastSeen: "all" | "contacts" | "none") {
+    this.socket.isLogged();
+    await this.socket.privacyQuery({ name: "last", value: lastSeen });
+  }
+  async changeProfilePictureVisibility(
+    visibility: "all" | "contacts" | "none",
+  ) {
+    this.socket.isLogged();
+    await this.socket.privacyQuery({
+      name: "profile",
+      value: visibility,
+    });
+  }
+  async changeAboutVisibility(visibility: "all" | "contacts" | "none") {
+    this.socket.isLogged();
+    await this.socket.privacyQuery({
+      name: "about",
+      value: visibility,
+    });
+  }
+  async changeStatusVisibility(visibility: "all" | "contacts" | "none") {
+    this.socket.isLogged();
+    await this.socket.privacyQuery({
+      name: "status",
+      value: visibility,
+    });
+  }
+  async changeReadReceiptsVisibility(visibility: "all" | "contacts" | "none") {
+    this.socket.isLogged();
+    await this.socket.privacyQuery({
+      name: "read_receipts",
+      value: visibility,
+    });
   }
 }

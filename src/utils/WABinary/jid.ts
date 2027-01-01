@@ -91,6 +91,12 @@ const hasServer = (jid: string | undefined, server: string) => {
 export const isPnJid = (jid: string | undefined) =>
   hasServer(jid, S_WHATSAPP_NET) || hasServer(jid, HOSTED_SERVER);
 
+export const isUserHostedJid = (jid: string | undefined) =>
+  hasServer(jid, HOSTED_SERVER);
+
+export const isUserHostedLid = (jid: string | undefined) =>
+  hasServer(jid, HOSTED_LID_SERVER);
+
 export const isLidJid = (jid: string | undefined) =>
   hasServer(jid, LID_SERVER) || hasServer(jid, HOSTED_LID_SERVER);
 

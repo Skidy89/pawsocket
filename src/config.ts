@@ -39,7 +39,7 @@ export type Feature =
   | "saveMessages";
 
 /** Where the credentials and signal keys are kept. */
-export type AuthType = "memory" | "sqlite" | "custom";
+export type AuthType = "memory" | "sqlite";
 
 /** `[os, browser, browserVersion]`, as shown in "Linked devices" on the phone. */
 export type Browser = [os: string, browser: string, version: string];
@@ -67,7 +67,6 @@ export interface SocketConfig {
    * Letters, digits, `_` and `-`.
    */
   id?: string;
-  customAuth?: (file: string) => AuthState;
   /**
    * Where to keep the session.
    * - `"memory"` (default): lost when the process exits.
@@ -152,7 +151,6 @@ export interface ResolvedConfig {
   shouldSyncHistory?: ShouldSyncHistory;
   shouldIgnoreJid?: ShouldIgnoreJid;
   browserDisplay?: string;
-  customAuth?: (file: string) => AuthState;
 }
 
 export const DEFAULT_CONFIG = {
